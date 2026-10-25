@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, field_validator
 
+from app.recon.domain import normalize_domain
+
 CaseStatus = Literal["open", "paused", "closed"]
 SourceType = Literal["manual", "url", "public_record", "api", "file", "other"]
 
@@ -87,6 +89,7 @@ class EvidenceRead(BaseModel):
     collected_at: datetime | None
     created_at: datetime
 
+
 class EvidenceCaptureRequest(BaseModel):
     source_url: AnyHttpUrl
     collector: str | None = Field(default=None, max_length=120)
@@ -102,3 +105,11 @@ class EvidenceCaptureRequest(BaseModel):
             raise ValueError("Title must contain non-whitespace characters")
         return value
 
+
+class DomainReconRequest(BaseModel):
+    domain: str = Field(min_length=3, max_length=253)
+
+    @field_validator("domain")
+    @classmethod
+    def domain_must_be_valid(cls, value: str) -> str:
+        return normalize_domain(value)

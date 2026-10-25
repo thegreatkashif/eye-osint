@@ -1,25 +1,41 @@
 """Versioned API for investigation cases and evidence."""
 
+import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.capture import CaptureFailed, CaptureRejected, capture_public_url
-from app.integrity import verify_sha256
+from app.integrity import calculate_sha256, verify_sha256
 from app.database import get_db
 from app.models import Case, Evidence
+from app.recon.domain import LookupFunc, lookup_domain, summarize
 from app.schemas import (
     CaseCreate,
     CaseRead,
     CaseUpdate,
+    DomainReconRequest,
     EvidenceCreate,
     EvidenceCaptureRequest,
     EvidenceRead,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["Investigations"])
+
+
+def get_dns_lookup() -> LookupFunc:
+    """Dependency so tests can replace live DNS."""
+    return lookup_domain
+
+
+def artifact_root() -> Path:
+    """Directory where evidence artifacts are stored."""
+    return Path(os.getenv("EYE_ARTIFACT_DIR", "var/evidence")).resolve()
 
 
 @router.post(
@@ -189,6 +205,59 @@ def capture_evidence(
         db.rollback()
         # The artifact may remain on disk if the database commit fails.
         # It is not exposed as a completed evidence record.
+        raise HTTPException(
+            status_code=500,
+            detail="Evidence metadata could not be saved.",
+        ) from None
+
+    return evidence
+
+
+@router.post(
+    "/cases/{case_id}/recon/domain",
+    response_model=EvidenceRead,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Recon"],
+)
+def run_domain_recon(
+    case_id: int,
+    payload: DomainReconRequest,
+    db: Session = Depends(get_db),
+    lookup: LookupFunc = Depends(get_dns_lookup),
+):
+    """Run public DNS lookups; store the result as a hashed evidence artifact."""
+    if db.get(Case, case_id) is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+
+    result = lookup(payload.domain)
+    data = json.dumps(result, sort_keys=True, indent=2).encode("utf-8")
+
+    root = artifact_root()
+    root.mkdir(parents=True, exist_ok=True)
+    name = f"dns-{uuid4().hex}.json"
+    artifact_file = root / name
+    artifact_file.write_bytes(data)
+
+    evidence = Evidence(
+        case_id=case_id,
+        title=f"DNS records: {payload.domain}",
+        source_type="api",
+        collector="eye-dns",
+        summary=summarize(result),
+        content_sha256=calculate_sha256(data),
+        artifact_path=name,
+        content_type="application/json",
+        size_bytes=len(data),
+        collected_at=datetime.now(timezone.utc),
+    )
+
+    try:
+        db.add(evidence)
+        db.commit()
+        db.refresh(evidence)
+    except Exception:
+        db.rollback()
+        artifact_file.unlink(missing_ok=True)
         raise HTTPException(
             status_code=500,
             detail="Evidence metadata could not be saved.",

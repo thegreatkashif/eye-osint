@@ -4,3 +4,4 @@ SQLAlchemy==2.0.40
 psycopg[binary]==3.2.6
 alembic==1.15.2
 python-dotenv==1.1.0
+dnspython==2.7.0
