@@ -11,3 +11,7 @@ htmlcov/
 data/
 evidence/
 *.log
+
+# Locally captured EYE evidence artifacts
+var/evidence/
+

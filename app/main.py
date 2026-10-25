@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app import __version__
 from app.api import router as investigations_router
 from app.database import engine
 
@@ -23,7 +24,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="EYE OSINT Platform API",
     description="Open Intelligence & Geospatial Analysis Platform by thegreatkashif",
-    version="0.2.0",
+    version=__version__,
     lifespan=lifespan,
 )
 
@@ -43,7 +44,7 @@ app.include_router(investigations_router)
 def root():
     return {
         "name": "EYE",
-        "version": "0.2.0",
+        "version": __version__,
         "maintainer": "thegreatkashif",
         "status": "running",
     }

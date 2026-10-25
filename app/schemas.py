@@ -81,5 +81,24 @@ class EvidenceRead(BaseModel):
     collector: str | None
     summary: str | None
     content_sha256: str | None
+    artifact_path: str | None
+    content_type: str | None
+    size_bytes: int | None
     collected_at: datetime | None
     created_at: datetime
+
+class EvidenceCaptureRequest(BaseModel):
+    source_url: AnyHttpUrl
+    collector: str | None = Field(default=None, max_length=120)
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+
+    @field_validator("title")
+    @classmethod
+    def title_must_not_be_blank(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        value = value.strip()
+        if not value:
+            raise ValueError("Title must contain non-whitespace characters")
+        return value
+

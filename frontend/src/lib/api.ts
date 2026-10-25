@@ -19,6 +19,36 @@ export type CreateInvestigation = {
   status?: CaseStatus;
 };
 
+export type Evidence = {
+  id: number;
+  case_id: number;
+  title: string;
+  source_type: "manual" | "url" | "public_record" | "api" | "file" | "other";
+  source_url: string | null;
+  collector: string | null;
+  summary: string | null;
+  content_sha256: string | null;
+  artifact_path: string | null;
+  content_type: string | null;
+  size_bytes: number | null;
+  collected_at: string | null;
+  created_at: string;
+};
+
+export type CaptureEvidenceRequest = {
+  source_url: string;
+  collector?: string;
+  title?: string;
+};
+
+export type EvidenceVerification = {
+  evidence_id: number;
+  verified: boolean;
+  expected_sha256: string;
+  actual_sha256: string;
+  size_bytes: number;
+};
+
 async function request<T>(
   path: string,
   init?: RequestInit,
@@ -54,7 +84,7 @@ async function request<T>(
           .join("; ");
       }
     } catch {
-      // Retain the HTTP error if the response isn't JSON.
+      // Keep the HTTP status if the server did not return JSON.
     }
 
     throw new Error(message);
@@ -74,4 +104,33 @@ export function createInvestigation(
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+export function listCaseEvidence(
+  caseId: number,
+): Promise<Evidence[]> {
+  return request<Evidence[]>(
+    `/api/v1/cases/${caseId}/evidence?limit=100`,
+  );
+}
+
+export function captureUrlEvidence(
+  caseId: number,
+  payload: CaptureEvidenceRequest,
+): Promise<Evidence> {
+  return request<Evidence>(
+    `/api/v1/cases/${caseId}/evidence/capture`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function verifyEvidenceIntegrity(
+  evidenceId: number,
+): Promise<EvidenceVerification> {
+  return request<EvidenceVerification>(
+    `/api/v1/evidence/${evidenceId}/verify`,
+  );
 }

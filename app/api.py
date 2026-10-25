@@ -1,9 +1,13 @@
 """Versioned API for investigation cases and evidence."""
 
+from datetime import datetime, timezone
+from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.capture import CaptureFailed, CaptureRejected, capture_public_url
+from app.integrity import verify_sha256
 from app.database import get_db
 from app.models import Case, Evidence
 from app.schemas import (
@@ -11,6 +15,7 @@ from app.schemas import (
     CaseRead,
     CaseUpdate,
     EvidenceCreate,
+    EvidenceCaptureRequest,
     EvidenceRead,
 )
 
@@ -134,3 +139,108 @@ def get_evidence(evidence_id: int, db: Session = Depends(get_db)):
     if evidence is None:
         raise HTTPException(status_code=404, detail="Evidence not found")
     return evidence
+
+
+@router.post(
+    "/cases/{case_id}/evidence/capture",
+    response_model=EvidenceRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def capture_evidence(
+    case_id: int,
+    payload: EvidenceCaptureRequest,
+    db: Session = Depends(get_db),
+):
+    """Capture a public URL and persist its artifact metadata."""
+    case = db.get(Case, case_id)
+    if case is None:
+        raise HTTPException(status_code=404, detail="Case not found")
+
+    source_url = str(payload.source_url)
+
+    try:
+        result = capture_public_url(source_url)
+    except CaptureRejected as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except CaptureFailed as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
+
+    evidence = Evidence(
+        case_id=case_id,
+        title=payload.title or source_url[:200],
+        source_type="url",
+        source_url=source_url,
+        collector=payload.collector,
+        summary=f"Captured HTTP {result.status_code}; SHA-256 calculated from saved artifact.",
+        content_sha256=result.sha256,
+        artifact_path=Path(result.artifact_path).name,
+        content_type=result.content_type,
+        size_bytes=result.size_bytes,
+        collected_at=datetime.fromtimestamp(
+            result.captured_at, tz=timezone.utc
+        ),
+    )
+
+    try:
+        db.add(evidence)
+        db.commit()
+        db.refresh(evidence)
+    except Exception:
+        db.rollback()
+        # The artifact may remain on disk if the database commit fails.
+        # It is not exposed as a completed evidence record.
+        raise HTTPException(
+            status_code=500,
+            detail="Evidence metadata could not be saved.",
+        ) from None
+
+    return evidence
+
+
+@router.get("/evidence/{evidence_id}/verify")
+def verify_evidence_integrity(
+    evidence_id: int,
+    db: Session = Depends(get_db),
+):
+    """Recalculate SHA-256 from the saved artifact and compare it with the record."""
+    evidence = db.get(Evidence, evidence_id)
+    if evidence is None:
+        raise HTTPException(status_code=404, detail="Evidence not found")
+
+    if not evidence.artifact_path or not evidence.content_sha256:
+        raise HTTPException(
+            status_code=409,
+            detail="Evidence has no stored artifact and hash to verify.",
+        )
+
+    # Artifacts are stored under the configured capture root. Only a basename
+    # is accepted from the database to prevent path traversal.
+    artifact_name = Path(evidence.artifact_path)
+    if artifact_name.name != evidence.artifact_path:
+        raise HTTPException(status_code=409, detail="Invalid artifact reference.")
+
+    import os
+
+    root = Path(os.getenv("EYE_ARTIFACT_DIR", "var/evidence")).resolve()
+    artifact_path = root / artifact_name
+
+    if not artifact_path.is_file():
+        raise HTTPException(status_code=404, detail="Evidence artifact not found.")
+
+    try:
+        content = artifact_path.read_bytes()
+    except OSError:
+        raise HTTPException(
+            status_code=500,
+            detail="Evidence artifact could not be read.",
+        ) from None
+
+    verified = verify_sha256(content, evidence.content_sha256)
+
+    return {
+        "evidence_id": evidence.id,
+        "verified": verified,
+        "expected_sha256": evidence.content_sha256,
+        "actual_sha256": __import__("hashlib").sha256(content).hexdigest(),
+        "size_bytes": len(content),
+    }

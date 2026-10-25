@@ -1,12 +1,19 @@
 
+
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import {
+  captureUrlEvidence,
   createInvestigation,
+  listCaseEvidence,
   listInvestigations,
+  verifyEvidenceIntegrity,
+  type Evidence,
+  type EvidenceVerification,
   type Investigation,
 } from "@/lib/api";
+
 
 type FeedEvent = {
   time: string;
@@ -92,6 +99,17 @@ export default function Home() {
   const [investigations, setInvestigations] = useState<Investigation[]>([]);
   const [loadingInvestigations, setLoadingInvestigations] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [selectedCaseId, setSelectedCaseId] = useState<number | "">("");
+  const [captureUrl, setCaptureUrl] = useState("");
+  const [captureTitle, setCaptureTitle] = useState("");
+  const [captureBusy, setCaptureBusy] = useState(false);
+  const [evidenceItems, setEvidenceItems] = useState<Evidence[]>([]);
+  const [evidenceBusy, setEvidenceBusy] = useState(false);
+  const [verifyingEvidenceId, setVerifyingEvidenceId] = useState<number | null>(null);
+  const [verificationResults, setVerificationResults] = useState<
+  Record<number, EvidenceVerification>
+>({});
+
 
   const logEvent = useCallback(
     (type: string, message: string, color: FeedEvent["color"] = "red") => {
@@ -237,6 +255,107 @@ export default function Home() {
       logEvent("API", getErrorMessage(error), "amber");
     }
   }
+  
+async function loadEvidence(caseId: number) {
+  setEvidenceBusy(true);
+  setEvidenceItems([]);
+  setVerificationResults({});
+
+  try {
+    const items = await listCaseEvidence(caseId);
+    setEvidenceItems(items);
+  } catch (error) {
+    setNotice(`EVIDENCE LOAD FAILED // ${getErrorMessage(error)}`);
+  } finally {
+    setEvidenceBusy(false);
+  }
+}
+
+async function handleCapture(event: FormEvent<HTMLFormElement>) {
+  event.preventDefault();
+
+  if (selectedCaseId === "") {
+    setNotice("CAPTURE FAILED // SELECT AN INVESTIGATION");
+    return;
+  }
+
+  const url = captureUrl.trim();
+
+  try {
+    const parsed = new URL(url);
+
+    if (
+      !["http:", "https:"].includes(parsed.protocol) ||
+      parsed.username ||
+      parsed.password
+    ) {
+      throw new Error("Enter a public HTTP or HTTPS URL without credentials.");
+    }
+  } catch (error) {
+    setNotice(`INVALID URL // ${getErrorMessage(error)}`);
+    return;
+  }
+
+  if (captureBusy) return;
+
+  setCaptureBusy(true);
+  setNotice("CAPTURING PUBLIC URL // PLEASE WAIT");
+
+  try {
+    const evidence = await captureUrlEvidence(selectedCaseId, {
+      source_url: url,
+      collector: "EYE OSINT dashboard",
+      ...(captureTitle.trim() ? { title: captureTitle.trim() } : {}),
+    });
+
+    setCaptureUrl("");
+    setCaptureTitle("");
+    setNotice(`CAPTURE COMPLETE // EVIDENCE #${evidence.id}`);
+    logEvent(
+      "EVIDENCE",
+      `Captured URL for case #${selectedCaseId}`,
+      "green",
+    );
+
+    await loadEvidence(selectedCaseId);
+  } catch (error) {
+    const message = getErrorMessage(error);
+    setNotice(`CAPTURE FAILED // ${message}`);
+    logEvent("EVIDENCE", message, "amber");
+  } finally {
+    setCaptureBusy(false);
+  }
+}
+
+async function handleVerifyEvidence(evidenceId: number) {
+  setVerifyingEvidenceId(evidenceId);
+
+  try {
+    const result = await verifyEvidenceIntegrity(evidenceId);
+
+    setVerificationResults((previous) => ({
+      ...previous,
+      [evidenceId]: result,
+    }));
+
+    setNotice(
+      result.verified
+        ? `INTEGRITY VERIFIED // EVIDENCE #${evidenceId}`
+        : `INTEGRITY FAILURE // EVIDENCE #${evidenceId}`,
+    );
+
+    logEvent(
+      "INTEGRITY",
+      `Evidence #${evidenceId}: ${result.verified ? "HASH MATCH" : "HASH MISMATCH"}`,
+      result.verified ? "green" : "red",
+    );
+  } catch (error) {
+    setNotice(`VERIFICATION FAILED // ${getErrorMessage(error)}`);
+  } finally {
+    setVerifyingEvidenceId(null);
+  }
+}
+
 
   return (
     <main className="eye">
@@ -1118,6 +1237,150 @@ export default function Home() {
               ))}
             </div>
           )}
+          
+<div className="evidence-panel">
+  <div className="section-kicker">EVIDENCE VAULT // URL CAPTURE</div>
+  <h3 className="case-title">Capture public web evidence</h3>
+  <p className="case-description">
+    Save a public webpage as an evidence artifact and verify its SHA-256 hash.
+  </p>
+
+  <form className="target-form" onSubmit={handleCapture}>
+    <label htmlFor="capture-case">INVESTIGATION</label>
+    <select
+      id="capture-case"
+      className="target-input"
+      value={selectedCaseId}
+      onChange={(event) => {
+        const value = event.target.value;
+        const id = value === "" ? "" : Number(value);
+        setSelectedCaseId(id);
+        if (id !== "") void loadEvidence(id);
+        else setEvidenceItems([]);
+      }}
+      disabled={captureBusy}
+      required
+    >
+      <option value="">SELECT CASE</option>
+      {investigations.map((item) => (
+        <option key={item.id} value={item.id}>
+          CASE #{item.id} // {item.title}
+        </option>
+      ))}
+    </select>
+
+    <label htmlFor="capture-url">PUBLIC URL</label>
+    <input
+      id="capture-url"
+      className="target-input"
+      type="url"
+      value={captureUrl}
+      onChange={(event) => setCaptureUrl(event.target.value)}
+      placeholder="https://example.com/"
+      maxLength={2048}
+      required
+      disabled={captureBusy}
+    />
+
+    <label htmlFor="capture-title">EVIDENCE TITLE (OPTIONAL)</label>
+    <input
+      id="capture-title"
+      className="target-input"
+      value={captureTitle}
+      onChange={(event) => setCaptureTitle(event.target.value)}
+      placeholder="Example homepage capture"
+      maxLength={200}
+      disabled={captureBusy}
+    />
+
+    <button
+      className="initiate"
+      type="submit"
+      disabled={captureBusy || selectedCaseId === ""}
+    >
+      {captureBusy ? "CAPTURING..." : "CAPTURE URL ↗"}
+    </button>
+  </form>
+
+  <div className="evidence-list">
+    <div className="section-kicker">SAVED ARTIFACTS</div>
+
+    {evidenceBusy ? (
+      <p className="case-description">LOADING EVIDENCE...</p>
+    ) : selectedCaseId === "" ? (
+      <p className="case-description">SELECT A CASE TO VIEW ITS EVIDENCE.</p>
+    ) : evidenceItems.length === 0 ? (
+      <p className="case-description">NO EVIDENCE RECORDS FOUND.</p>
+    ) : (
+      evidenceItems.map((item) => {
+        const verification = verificationResults[item.id];
+
+        return (
+          <article className="case-card" key={item.id}>
+            <div className="case-top">
+              <span className="case-id">EVIDENCE #{item.id}</span>
+              <span className="case-status">{item.source_type}</span>
+            </div>
+
+            <h4 className="case-title">{item.title}</h4>
+
+            {item.source_url && (
+              <p className="case-description">
+                SOURCE:{" "}
+                <a href={item.source_url} target="_blank" rel="noreferrer">
+                  {item.source_url}
+                </a>
+              </p>
+            )}
+
+            <p className="case-description">
+              TYPE: {item.content_type || "UNKNOWN"} // SIZE:{" "}
+              {item.size_bytes ?? "UNKNOWN"} bytes
+            </p>
+
+            <p className="case-description">
+              SHA-256: {item.content_sha256 || "NOT AVAILABLE"}
+            </p>
+
+            <p className="case-date">
+              CAPTURED:{" "}
+              {item.collected_at
+                ? new Date(item.collected_at).toLocaleString()
+                : "UNKNOWN"}
+            </p>
+
+            <button
+              className="connect"
+              type="button"
+              disabled={verifyingEvidenceId === item.id}
+              onClick={() => void handleVerifyEvidence(item.id)}
+            >
+              {verifyingEvidenceId === item.id
+                ? "VERIFYING..."
+                : "VERIFY INTEGRITY"}
+            </button>
+
+            {verification && (
+              <p
+                className={
+                  verification.verified
+                    ? "feed-message green"
+                    : "feed-message red"
+                }
+                role="status"
+              >
+                {verification.verified
+                  ? "HASH MATCH // ARTIFACT UNCHANGED"
+                  : "HASH MISMATCH // ARTIFACT MAY HAVE CHANGED"}
+              </p>
+            )}
+          </article>
+        );
+      })
+    )}
+  </div>
+</div>
+
         </section>
 
         <section className="section">
