@@ -95,3 +95,25 @@ def test_domain_recon_rejects_bad_input(client, bad):
 
 def test_normalize_domain_idna():
     assert normalize_domain("Bücher.example") == "xn--bcher-kva.example"
+
+
+def test_download_saved_dns_bytes(client):
+    import hashlib
+    import json
+
+    case_id = client.post("/api/v1/cases", json={"title": "Download"}).json()["id"]
+    domain = ".".join(["a" * 62] * 4)
+    evidence = client.post(f"/api/v1/cases/{case_id}/recon/domain", json={"domain": domain}).json()
+    assert len(evidence["title"]) == 200
+    response = client.get(f"/api/v1/evidence/{evidence['id']}/artifact")
+    assert response.status_code == 200
+    assert response.headers["content-disposition"].startswith("attachment")
+    assert hashlib.sha256(response.content).hexdigest() == evidence["content_sha256"]
+    assert json.loads(response.content)["domain"] == domain
+
+
+def test_download_metadata_only_and_missing_evidence(client):
+    case_id = client.post("/api/v1/cases", json={"title": "Manual"}).json()["id"]
+    record = client.post(f"/api/v1/cases/{case_id}/evidence", json={"title": "Note", "source_type": "manual"}).json()
+    assert client.get(f"/api/v1/evidence/{record['id']}/artifact").status_code == 409
+    assert client.get("/api/v1/evidence/9999/artifact").status_code == 404

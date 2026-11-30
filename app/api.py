@@ -7,6 +7,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -197,20 +198,7 @@ def capture_evidence(
         ),
     )
 
-    try:
-        db.add(evidence)
-        db.commit()
-        db.refresh(evidence)
-    except Exception:
-        db.rollback()
-        # The artifact may remain on disk if the database commit fails.
-        # It is not exposed as a completed evidence record.
-        raise HTTPException(
-            status_code=500,
-            detail="Evidence metadata could not be saved.",
-        ) from None
-
-    return evidence
+    return save_artifact_record(db, evidence, Path(result.artifact_path))
 
 
 @router.post(
@@ -240,7 +228,7 @@ def run_domain_recon(
 
     evidence = Evidence(
         case_id=case_id,
-        title=f"DNS records: {payload.domain}",
+        title=f"DNS records: {payload.domain}"[:200],
         source_type="api",
         collector="eye-dns",
         summary=summarize(result),
@@ -251,10 +239,13 @@ def run_domain_recon(
         collected_at=datetime.now(timezone.utc),
     )
 
+    return save_artifact_record(db, evidence, artifact_file)
+
+
+def save_artifact_record(db: Session, evidence: Evidence, artifact_file: Path):
     try:
         db.add(evidence)
         db.commit()
-        db.refresh(evidence)
     except Exception:
         db.rollback()
         artifact_file.unlink(missing_ok=True)
@@ -282,20 +273,7 @@ def verify_evidence_integrity(
             detail="Evidence has no stored artifact and hash to verify.",
         )
 
-    # Artifacts are stored under the configured capture root. Only a basename
-    # is accepted from the database to prevent path traversal.
-    artifact_name = Path(evidence.artifact_path)
-    if artifact_name.name != evidence.artifact_path:
-        raise HTTPException(status_code=409, detail="Invalid artifact reference.")
-
-    import os
-
-    root = Path(os.getenv("EYE_ARTIFACT_DIR", "var/evidence")).resolve()
-    artifact_path = root / artifact_name
-
-    if not artifact_path.is_file():
-        raise HTTPException(status_code=404, detail="Evidence artifact not found.")
-
+    artifact_path = stored_artifact(evidence)
     try:
         content = artifact_path.read_bytes()
     except OSError:
@@ -310,6 +288,33 @@ def verify_evidence_integrity(
         "evidence_id": evidence.id,
         "verified": verified,
         "expected_sha256": evidence.content_sha256,
-        "actual_sha256": __import__("hashlib").sha256(content).hexdigest(),
+        "actual_sha256": calculate_sha256(content),
         "size_bytes": len(content),
     }
+
+
+def stored_artifact(evidence: Evidence) -> Path:
+    name = evidence.artifact_path
+    if not name:
+        raise HTTPException(status_code=409, detail="Evidence has no stored artifact.")
+    root = artifact_root()
+    path = root / name
+    if Path(name).name != name or path.resolve().parent != root or path.is_symlink():
+        raise HTTPException(status_code=409, detail="Invalid artifact reference.")
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Evidence artifact not found.")
+    return path
+
+
+@router.get("/evidence/{evidence_id}/artifact", response_class=FileResponse)
+def download_artifact(evidence_id: int, db: Session = Depends(get_db)):
+    evidence = db.get(Evidence, evidence_id)
+    if evidence is None:
+        raise HTTPException(status_code=404, detail="Evidence not found")
+    path = stored_artifact(evidence)
+    return FileResponse(
+        path,
+        filename=path.name,
+        media_type="application/octet-stream",
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"},
+    )

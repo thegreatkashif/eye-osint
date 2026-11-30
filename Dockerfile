@@ -16,6 +16,8 @@ COPY app ./app
 COPY alembic.ini .
 COPY alembic ./alembic
 
+RUN install -d -o eye -g eye /app/var/evidence
+
 USER eye
 
 EXPOSE 8000

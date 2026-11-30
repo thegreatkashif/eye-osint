@@ -60,7 +60,11 @@ These are development goals, not claims that every planned module is already ope
 - Verify whether content matches a supplied SHA-256 digest.
 - Test known digest values, malformed hashes, and modified content.
 
-**Integrity limitation:** the hashing utility is implemented and tested, but automatic artifact capture and end-to-end verification of stored evidence are still under development. A validly formatted digest is not proof that evidence has been independently verified.
+### Collection and reports
+- Run a public DNS lookup and save the returned records as a JSON artifact.
+- Capture a public HTTP or HTTPS resource and store its bytes with a SHA-256 digest.
+- Download an artifact and compare its current hash with the stored digest.
+- Add manual notes with source and collector details. Download a case report with case details and all evidence metadata as JSON.
 
 ### Application foundation
 - Next.js and React frontend.
@@ -179,7 +183,7 @@ Set-Location eye-osint
 py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 ```
 
 If Python 3.13 is not registered with the Windows Python launcher, use the installed Python version that satisfies the project's dependencies.
@@ -277,8 +281,12 @@ The current API is versioned under `/api/v1`.
 | `POST` | `/api/v1/cases/{case_id}/evidence` | Create an evidence record |
 | `GET` | `/api/v1/cases/{case_id}/evidence` | List case evidence |
 | `GET` | `/api/v1/evidence/{evidence_id}` | Retrieve an evidence record |
+| `POST` | `/api/v1/cases/{case_id}/evidence/capture` | Capture a public URL |
+| `POST` | `/api/v1/cases/{case_id}/recon/domain` | Save public DNS records |
+| `GET` | `/api/v1/evidence/{evidence_id}/artifact` | Download artifact bytes |
+| `GET` | `/api/v1/evidence/{evidence_id}/verify` | Recalculate and compare the digest |
 
-List endpoints support pagination parameters where implemented.
+Both list endpoints accept `limit` (1–100) and `offset`.
 
 ### Example: Create an investigation
 
@@ -326,6 +334,22 @@ Run the automated test suite from the project root:
 python -m pytest -q
 ```
 
+For frontend checks, use Node.js 24 and run the following in `frontend`.
+
+```powershell
+npm ci
+npm test
+npm run lint
+npm run build
+```
+
+The browser smoke test uses a disposable database, local source fixtures and a Chromium browser. Build the frontend using the default API address, leave port 8000 free, and run from the repository root.
+
+```powershell
+$env:EYE_TEST_BROWSER = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
+python -m tests.browser_smoke
+```
+
 Check formatting errors in staged Git changes before committing:
 
 ```powershell
@@ -363,7 +387,7 @@ The API is published on `127.0.0.1:8787` by the current Compose configuration. C
 - `http://127.0.0.1:8787/health/live`
 - `http://127.0.0.1:8787/health/ready`
 
-The current Compose file runs the backend and database. Run the frontend separately using the local development instructions unless and until a frontend container is configured.
+Set `NEXT_PUBLIC_EYE_API_URL=http://127.0.0.1:8787` in `frontend/.env.local` before starting the frontend. The current Compose file runs the backend and database. Run the frontend separately using the local development instructions unless and until a frontend container is configured.
 
 Do not use the example credentials in a real deployment. Production configuration, authentication, authorization, backups, and deployment hardening must be completed before exposing EYE to untrusted networks.
 
@@ -385,14 +409,14 @@ Review [SECURITY.md](SECURITY.md) for the project's security reporting guidance.
 
 Planned areas of development include:
 
-- [ ] Automated evidence capture and artifact storage.
-- [ ] End-to-end evidence integrity verification.
-- [ ] Safe public-URL collection with SSRF protections.
+- [x] Automated evidence capture and artifact storage.
+- [x] End-to-end evidence integrity verification.
+- [x] Safe public-URL collection with SSRF protections.
 - [ ] Domain, IP, DNS, and infrastructure intelligence.
 - [ ] Username and public-profile research integrations.
 - [ ] Geospatial visualization and mapping.
 - [ ] Relationship graphs and entity correlation.
-- [ ] Exportable investigation reports with provenance.
+- [x] Exportable investigation reports with provenance.
 - [ ] Authentication, authorization, and audit logging.
 - [ ] Optional local AI-assisted analysis.
 

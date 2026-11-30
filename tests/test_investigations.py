@@ -134,3 +134,29 @@ def test_evidence_for_missing_case_returns_404(client):
         json={"title": "Orphan", "source_type": "manual"},
     )
     assert response.status_code == 404
+
+def test_capture_api_download_and_verify(client, tmp_path, monkeypatch):
+    import hashlib
+    from app.capture import CaptureResult
+
+    monkeypatch.setenv("EYE_ARTIFACT_DIR", str(tmp_path))
+    content = b"Public report fixture"
+    artifact = tmp_path / "public.bin"
+    artifact.write_bytes(content)
+    url = "https://example.org/report"
+    digest = hashlib.sha256(content).hexdigest()
+    monkeypatch.setattr("app.api.capture_public_url", lambda source: CaptureResult(
+        source, source, str(artifact), "text/plain", 200, len(content), digest, 1.0
+    ))
+    case_id = client.post("/api/v1/cases", json={"title": "Capture"}).json()["id"]
+    path = f"/api/v1/cases/{case_id}/evidence/capture"
+    response = client.post(path, json={"source_url": url, "collector": "Tester"})
+    assert response.status_code == 201
+    saved = response.json()
+    assert saved["source_url"] == url and saved["collector"] == "Tester"
+    prefix = f"/api/v1/evidence/{saved['id']}"
+    assert client.get(prefix + "/artifact").content == content
+    assert client.get(prefix + "/verify").json()["verified"]
+    artifact.unlink()
+    assert client.get(prefix + "/verify").status_code == 404
+    assert client.get(prefix + "/artifact").status_code == 404
