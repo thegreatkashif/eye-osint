@@ -52,3 +52,15 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install browser test dependencies
+        working-directory: .
+        run: python -m pip install -r requirements-dev.txt
+      - name: Exercise case and evidence workflows in Chrome
+        working-directory: .
+        env:
+          EYE_TEST_BROWSER: /usr/bin/google-chrome
+        run: python -m tests.browser_smoke
