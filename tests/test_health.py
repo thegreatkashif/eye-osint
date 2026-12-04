@@ -24,3 +24,4 @@ def test_openapi_is_available():
     response = client.get("/openapi.json")
     assert response.status_code == 200
     assert response.json()["info"]["version"] == __version__
+    assert "[Made by thegreatkashif](https://github.com/thegreatkashif)" in response.json()["info"]["description"]

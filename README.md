@@ -2,7 +2,7 @@
 
 **Open Intelligence & Geospatial Analysis Platform**
 
-Developed by **[thegreatkashif](https://github.com/thegreatkashif)**.
+[Made by thegreatkashif](https://github.com/thegreatkashif)
 
 EYE is an open-source, self-hosted investigation platform designed to organize cases, preserve evidence metadata, and provide a foundation for responsible Open-Source Intelligence (OSINT) and geospatial analysis.
 

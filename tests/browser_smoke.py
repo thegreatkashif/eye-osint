@@ -79,6 +79,8 @@ def exercise(page, origin, downloads):
     page.call("Page.setDownloadBehavior", {"behavior": "allow", "downloadPath": str(downloads)})
     page.call("Page.navigate", {"url": origin})
     page.see("API online")
+    page.wait("document.querySelector('footer a').href === 'https://github.com/thegreatkashif'")
+    page.see("Made by thegreatkashif")
     page.fill("[aria-label='Domain name']", "example.org")
     page.click("Start investigation")
     page.see("DNS records: example.org")
@@ -112,6 +114,7 @@ def exercise(page, origin, downloads):
     report = json.loads(reports[0].read_bytes())
     assert report["case"]["title"] == "Field report" and report["case"]["status"] == "paused"
     assert len(report["evidence"]) == 4
+    assert report["footer"] == {"credit": "Made by thegreatkashif", "url": "https://github.com/thegreatkashif"}
     assert json.loads(next(downloads.glob("dns-*.json")).read_bytes())["domain"] == "example.org"
     page.evaluate("document.querySelector('nav a[href=\"/cases\"]').click()")
     page.fill("[placeholder='Case title']", "Second case")
@@ -124,6 +127,9 @@ def exercise(page, origin, downloads):
     page.see("No cases here.")
     page.call("Page.navigate", {"url": origin + "/cases/9999"})
     page.see("Case not found")
+    page.call("Page.navigate", {"url": origin + "/about"})
+    page.see("About EYE")
+    page.see("Made by thegreatkashif")
 
 
 def run(folder):
@@ -161,7 +167,16 @@ def run(folder):
             def launch(args, cwd=None):
                 processes.append(subprocess.Popen(args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=log))
             launch([shutil.which("node"), "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "13852"], "frontend")
-            launch([browser, "--headless", "--no-proxy-server", "--disable-background-networking", "--disable-extensions", "--disable-breakpad", "--disable-crash-reporter", "--disable-crashpad-for-testing", "--disable-features=Crashpad", "--disable-gpu", "--no-first-run", "--remote-debugging-port=19267", "--user-data-dir=" + str(folder / "browser"), "about:blank"])
+            launch([
+                browser,
+                "--headless",
+                "--no-first-run",
+                "--no-proxy-server",
+                *(["--disable-crashpad-for-testing"] if os.name == "nt" else []),
+                "--remote-debugging-port=19267",
+                "--user-data-dir=" + str(folder / "browser"),
+                "about:blank",
+            ])
             for _ in range(80):
                 if any(process.poll() is not None for process in processes):
                     raise RuntimeError("Browser or frontend exited before the test started")
