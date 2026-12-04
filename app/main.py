@@ -23,7 +23,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="EYE OSINT Platform API",
-    description="Open Intelligence & Geospatial Analysis Platform by thegreatkashif",
+    description="Open Intelligence & Geospatial Analysis Platform. "
+                "[Made by thegreatkashif](https://github.com/thegreatkashif).",
     version=__version__,
     lifespan=lifespan,
 )

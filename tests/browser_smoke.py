@@ -79,6 +79,8 @@ def exercise(page, origin, downloads):
     page.call("Page.setDownloadBehavior", {"behavior": "allow", "downloadPath": str(downloads)})
     page.call("Page.navigate", {"url": origin})
     page.see("API online")
+    page.wait("document.querySelector('footer a').href === 'https://github.com/thegreatkashif'")
+    page.see("Made by thegreatkashif")
     page.fill("[aria-label='Domain name']", "example.org")
     page.click("Start investigation")
     page.see("DNS records: example.org")
@@ -112,6 +114,7 @@ def exercise(page, origin, downloads):
     report = json.loads(reports[0].read_bytes())
     assert report["case"]["title"] == "Field report" and report["case"]["status"] == "paused"
     assert len(report["evidence"]) == 4
+    assert report["footer"] == {"credit": "Made by thegreatkashif", "url": "https://github.com/thegreatkashif"}
     assert json.loads(next(downloads.glob("dns-*.json")).read_bytes())["domain"] == "example.org"
     page.evaluate("document.querySelector('nav a[href=\"/cases\"]').click()")
     page.fill("[placeholder='Case title']", "Second case")
@@ -124,6 +127,9 @@ def exercise(page, origin, downloads):
     page.see("No cases here.")
     page.call("Page.navigate", {"url": origin + "/cases/9999"})
     page.see("Case not found")
+    page.call("Page.navigate", {"url": origin + "/about"})
+    page.see("About EYE")
+    page.see("Made by thegreatkashif")
 
 
 def run(folder):

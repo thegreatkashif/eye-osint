@@ -147,3 +147,4 @@ textarea.input { resize: vertical; }
 .stack label { display: grid; gap: 4px; }
 .source-url, .page-head h1, .evidence { overflow-wrap: anywhere; }
 summary { cursor: pointer; }
+.project-credit { padding: 12px 24px 20px; font-size: 14px; }

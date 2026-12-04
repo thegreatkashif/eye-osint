@@ -126,7 +126,10 @@ export default function CaseDetail() {
   }
 
   function exportReport() {
-    const report = { exported_at: new Date().toISOString(), case: item, evidence };
+    const report = {
+      exported_at: new Date().toISOString(), case: item, evidence,
+      footer: { credit: "Made by thegreatkashif", url: "https://github.com/thegreatkashif" },
+    };
     const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);

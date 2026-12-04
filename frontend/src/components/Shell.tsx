@@ -8,6 +8,7 @@ import { api } from "@/lib/eye-api";
 const NAV = [
   { href: "/", label: "Dashboard", icon: "◧" },
   { href: "/cases", label: "Cases", icon: "▤" },
+  { href: "/about", label: "About", icon: "ⓘ" },
 ];
 
 export default function Shell({ children }: { children: React.ReactNode }) {
@@ -74,7 +75,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <main className="content">{children}</main>
+      <main className="content">
+        {children}
+        <footer className="project-credit">
+          <a className="link" href="https://github.com/thegreatkashif">Made by thegreatkashif</a>
+        </footer>
+      </main>
     </div>
   );
 }
