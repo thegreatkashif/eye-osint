@@ -161,7 +161,16 @@ def run(folder):
             def launch(args, cwd=None):
                 processes.append(subprocess.Popen(args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=log))
             launch([shutil.which("node"), "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "13852"], "frontend")
-            launch([browser, "--headless", "--no-proxy-server", "--disable-background-networking", "--disable-extensions", "--disable-breakpad", "--disable-crash-reporter", "--disable-crashpad-for-testing", "--disable-features=Crashpad", "--disable-gpu", "--no-first-run", "--remote-debugging-port=19267", "--user-data-dir=" + str(folder / "browser"), "about:blank"])
+            launch([
+                browser,
+                "--headless",
+                "--no-first-run",
+                "--no-proxy-server",
+                *(["--disable-crashpad-for-testing"] if os.name == "nt" else []),
+                "--remote-debugging-port=19267",
+                "--user-data-dir=" + str(folder / "browser"),
+                "about:blank",
+            ])
             for _ in range(80):
                 if any(process.poll() is not None for process in processes):
                     raise RuntimeError("Browser or frontend exited before the test started")
