@@ -87,6 +87,13 @@ function Watch({ cam }: { cam: Item }) {
               ? "Windy live player · press play to open the stream. Availability depends on the operator."
               : "Windy timelapse · recorded images"}
           </p>
+          {mode !== "live" &&
+            Math.abs(publicTime() - Date.now() / 1000) > 300 && (
+              <p role="alert" style={{ color: "var(--amber)" }}>
+                Your device clock differs from the server. Sync your clock and
+                reload if playback stalls.
+              </p>
+            )}
           <iframe
             key={mode + attempt}
             className="camFrame"

@@ -7,9 +7,25 @@ const assert = require("node:assert/strict");
   });
   try {
     const p = await browser.newPage({ viewport: { width: 1440, height: 950 } });
-    p.setDefaultTimeout(18000);
+    p.setDefaultTimeout(35000);
+    // Keep third-party player tests on UTC even on a skewed development host.
+    if (process.env.EYE_TEST_SYNC_CLOCK === "yes") {
+      const probe = await p.request.head(
+        "https://thegreatkashif.github.io/eye-osint/",
+      );
+      const serverNow =
+        Date.parse(probe.headers().date) +
+        Number(probe.headers().age || 0) * 1000;
+      if (
+        Number.isFinite(serverNow) &&
+        Math.abs(Date.now() - serverNow) > 60000
+      ) {
+        console.log("Synchronizing isolated test browser to Pages HTTP Date");
+        await p.clock.setSystemTime(new Date(serverNow));
+      }
+    }
     const errors = [];
-    p.on("pageerror", (e) => errors.push(e.message));
+    p.on("pageerror", (e) => errors.push(e.stack));
     p.on("response", (r) => {
       if (
         r.url().includes("/embed/player/") &&
@@ -63,59 +79,54 @@ const assert = require("node:assert/strict");
         [...document.images].some((img) => img.naturalWidth > 0),
       );
       const play = frame.locator(".play-icon").first();
-      await p.waitForTimeout(1000);
-      if (await play.isVisible()) {
-        const popup = p
-          .waitForEvent("popup", { timeout: 5000 })
-          .catch(() => null);
-        await play.click({ timeout: 8000 });
+      await play.waitFor();
+      if (segment === "live") {
+        const popup = p.waitForEvent("popup", { timeout: 12000 });
+        await play.click();
         const extra = await popup;
-        if (extra) {
+        try {
           await extra.waitForLoadState("domcontentloaded");
-          console.log("Opened stream", new URL(extra.url()).hostname);
-          await extra.waitForTimeout(5000);
-          console.log(
-            "Video status",
-            await extra.evaluate(() =>
-              Array.from(document.querySelectorAll("video")).map((v) => [
-                v.readyState,
-                v.videoWidth,
-                v.currentTime,
-              ]),
-            ),
-            extra.frames().map((f) => f.url().split("/")[2]),
-          );
-          for (const child of extra.frames()) {
-            console.log(
-              "Stream media",
-              await child
-                .evaluate(() => [
-                  document.body.innerText.slice(0, 70),
-                  Array.from(document.querySelectorAll("video")).map((v) => [
-                    v.readyState,
-                    v.videoWidth,
-                    v.currentTime,
-                  ]),
-                ])
-                .catch(() => null),
-            );
+          const deadline = Date.now() + 30000;
+          let playing = false;
+          while (!playing && Date.now() < deadline) {
+            for (const child of extra.frames()) {
+              const status = await child
+                .evaluate(() =>
+                  Array.from(document.querySelectorAll("video")).map((v) => ({
+                    width: v.videoWidth,
+                    time: v.currentTime,
+                    ready: v.readyState,
+                    paused: v.paused,
+                  })),
+                )
+                .catch(() => []);
+              const video = status.find(
+                (v) => v.width > 0 && v.ready >= 2 && v.time > 0 && !v.paused,
+              );
+              if (video) {
+                console.log("Live video", video);
+                playing = true;
+                break;
+              }
+            }
+            if (!playing) await extra.waitForTimeout(500);
           }
+          assert.ok(playing, "Sample operator stream did not play");
+        } finally {
           await extra.close();
         }
+      } else {
+        const before = await frame.locator("body").innerText();
+        await play.click();
+        await frame.waitForFunction(
+          (initial) =>
+            document.body.innerText !== initial &&
+            [...document.images].filter((img) => img.naturalWidth > 100)
+              .length > 1,
+          before,
+        );
+        console.log("Timelapse advanced");
       }
-      console.log(
-        mode,
-        await frame.evaluate(() => ({
-          text: document.body.innerText.slice(0, 110),
-          media: Array.from(document.querySelectorAll("img,video,canvas"))
-            .map((m) => [
-              m.nodeName,
-              m.naturalWidth || m.videoWidth || m.width,
-              m.readyState,
-            ])
-            .slice(0, 6),
-        })),
-      );
     }
     await btn("Show on globe").click();
     await p.locator(".camReturn").click();
