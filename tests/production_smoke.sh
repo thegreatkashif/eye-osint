@@ -57,8 +57,12 @@ except urllib.error.HTTPError as exc:
 else:
     raise AssertionError("API allowed unauthenticated access")'
 # Only the HTTPS gateway is published.
-if "${compose[@]}" port api 8000 2>/dev/null | grep -q .; then exit 1; fi
-if "${compose[@]}" port db 5432 2>/dev/null | grep -q .; then exit 1; fi
+for service in api db frontend; do
+  container=$("${compose[@]}" ps -q "$service")
+  test -n "$container"
+  docker inspect --format '{{json .HostConfig.PortBindings}}' "$container" | python -c 'import json,sys; bindings=json.load(sys.stdin) or {}; assert not any(bindings.values()), "Unexpected published host port"'
+done
+echo "Verified no API, database or frontend host port bindings."
 # Verify an isolated archive and restore the database into a distinct test database.
 "${compose[@]}" exec -T api python -c 'from pathlib import Path; Path("/app/var/evidence/ci-fixture.txt").write_text("synthetic artifact")'
 "${compose[@]}" stop gateway frontend api
