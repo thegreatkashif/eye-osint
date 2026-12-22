@@ -6,7 +6,7 @@ Developed by **[thegreatkashif](https://github.com/thegreatkashif)**.
 
 EYE is an open-source, self-hosted investigation platform designed to organize cases, preserve evidence metadata, and provide a foundation for responsible Open-Source Intelligence (OSINT) and geospatial analysis.
 
-**v0.3.0 — Research workspace** adds local workspace search, evidence chronology and shareable research briefs. EYE is a self-hosted tool for lawful research into public websites, organizations, and authorized source material. It does not identify people from faces, track individuals, scrape social profiles, or search private information. Run it on localhost; it is not a public multi-user service.
+**v0.4.0 — Private deployment** adds local workspace search, evidence chronology and shareable research briefs. EYE is a self-hosted tool for lawful research into public websites, organizations, and authorized source material. It does not identify people from faces, track individuals, scrape social profiles, or search private information. Run it on localhost or a restricted private VPN interface. For authenticated HTTPS operation, follow the [private production deployment and recovery guide](docs/private-production.md). It is not a public multi-user service.
 
 <p align="center">
   <strong>Investigate. Correlate. Preserve. Analyze.</strong>
@@ -431,6 +431,8 @@ The test suite covers core API behavior, request validation, and SHA-256 utiliti
 
 ## Docker Deployment
 
+For private production, use [compose.production.yml and the deployment runbook](docs/private-production.md). The development configuration below must not be exposed to untrusted networks.
+
 The repository includes a Docker Compose configuration for the API and PostgreSQL database. The Compose configuration expects `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `DATABASE_URL` environment variables.
 
 For a containerized deployment, configure these values in a private `.env` file:
@@ -460,7 +462,7 @@ The API is published on `127.0.0.1:8787` by the current Compose configuration. C
 
 Set `NEXT_PUBLIC_EYE_API_URL=http://127.0.0.1:8787` in `frontend/.env.local` before starting the frontend. The current Compose file runs the backend and database. Run the frontend separately using the local development instructions unless and until a frontend container is configured.
 
-Do not use the example credentials in a real deployment. Production configuration, authentication, authorization, backups, and deployment hardening must be completed before exposing EYE to untrusted networks.
+Do not use the example credentials in a real deployment. This is a development configuration. The private production compose stack uses authentication and HTTPS; it is not authorized for untrusted public multi-user access.
 
 ## Security and Responsible Use
 
@@ -490,7 +492,8 @@ Planned areas of development include:
 - [ ] Mapping non-personal public geographic datasets.
 - [ ] Source relationship visualization for authorized research records.
 - [x] Exportable investigation reports with provenance.
-- [ ] Authentication, authorization, and audit logging.
+- [x] Private single-operator TLS gateway and fail-closed API access.
+- [ ] Multi-user sessions, case-level authorization and independent security review.
 - [ ] Optional local AI-assisted analysis.
 
 Roadmap items are goals, not currently guaranteed features. Their availability will depend on implementation, testing, and security review.
