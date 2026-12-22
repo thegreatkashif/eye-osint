@@ -1,3 +1,4 @@
+import {Handles,Images} from "./Research"
 import {orbit} from "./orbit"
 import {Passes} from "./Passes"
 import {useState,useMemo,useEffect,useRef} from "react"
@@ -74,7 +75,7 @@ function App(){
  },[])
  useEffect(()=>{if(tab==="Search")input.current?.focus()},[tab])
  const contains=(s:string)=>s.toLowerCase().includes(query.trim().toLowerCase())
- const tools=["Sources","Briefing"]
+ const tools=["Sources","Briefing","Reverse image","Username"]
  const card=(r:Item)=><button key={key(r)} className={"event "+(key(r)===selected?"on":"")} onClick={()=>choose(key(r))}><span style={{color:palette[r.source]}}>{r.source} <small>{frames[r.source]?.status}</small></span><b>{r.title}</b><time>{when(r.observed)}</time></button>
  return <div className={motion?"app fx":"app"}>
  {motion&&<div className="boot"><ScanEye size={46}/> GOD’S EYE / INITIALIZING</div>}
@@ -108,6 +109,7 @@ function App(){
  {tab==="Search"&&<><input ref={input} placeholder="Place, event or record ID" value={query} onChange={e=>search(e.target.value)}/>
  {Object.entries(places).filter(([n])=>contains(n)).map(([n,p])=><button className="tool" key={n} onClick={()=>{fly({...p});open("");select("")}}>{n} ↗</button>)}
  {rows.filter(r=>contains([r.title,r.source,r.id,r.url,r.detail].join(" "))).slice(0,60).map(card)}</>}
+ {tab==="Username"&&<Handles/>}{tab==="Reverse image"&&<Images/>}
  {tab==="Sources"&&Object.values(frames).map(f=><p key={f.source}><b>{f.source} / {f.status}</b> · {f.records.length} records · {f.ttl}s minimum interval<br/>{f.fetched?when(f.fetched):""} {f.error}</p>)}
  {tab==="Briefing"&&visible.slice(0,10).map(card)}
  </section></div>}
