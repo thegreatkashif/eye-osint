@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app import __version__
 from app.api import router as investigations_router
 from app.database import engine
+from app.discovery import router as discovery_router
 from app.security import PrivateGatewayGuard, production_settings
 
 logger = logging.getLogger("eye.health")
@@ -80,6 +81,7 @@ def create_app() -> FastAPI:
             allow_headers=["Content-Type"],
         )
     application.include_router(investigations_router)
+    application.include_router(discovery_router)
     application.include_router(system_router)
     return application
 

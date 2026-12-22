@@ -106,6 +106,7 @@ def search_workspace(
             .join(Case, Case.id == Evidence.case_id)
             .where(or_(Evidence.title.icontains(query, autoescape=True),
                        Evidence.summary.icontains(query, autoescape=True),
+                       Evidence.content_sha256 == query.lower(),
                        Evidence.source_url.icontains(query, autoescape=True)))
             .order_by(Evidence.created_at.desc(), Evidence.id.desc())
             .offset(offset)
