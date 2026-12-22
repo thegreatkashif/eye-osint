@@ -1,12 +1,12 @@
-# GOD’S EYE · Operator guide
+# EYE OSINT · Operations guide
 
 This is a single-user public-data console. It runs without an account on one laptop and has no login or tenant isolation. Keep it on loopback. Do not use its observations or predictions for navigation, dispatch, evacuation or any other safety decision.
 
 ## Launch
 
-From the repository root with Docker Compose v2 installed, run `docker compose up --build`. Open [the console](http://127.0.0.1:8765). No keys are required. The first build needs internet access to install packages. The demo itself uses bundled assets. Use `docker compose down` to stop it. SQLite history lives in the named volume, separate from the legacy PostgreSQL workspace.
+From the repository root with Docker Compose v2 installed, run `docker compose up --build`. Open [EYE OSINT](http://127.0.0.1:3000) and select **Operations**. Select a marker or list entry, then **Save to case** to review its provenance before saving. The standalone service on port 8765 omits the case bridge. No keys are required. The first build needs internet access to install packages. The demo itself uses bundled assets. Use `docker compose down` to stop it. SQLite history lives in the named volume, separate from the legacy PostgreSQL workspace.
 
-**Without Docker**, use Python 3.12 and Node 24. In the repository root on Linux or macOS, run the following.
+**Without Docker**, run `bash run-local.sh` from the repository root on Linux for both services. For the Operations service alone, use Python 3.12 and Node 24. In the repository root on Linux or macOS, run the following.
 
 ```sh
 cd operations

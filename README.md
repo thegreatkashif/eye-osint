@@ -1,14 +1,16 @@
-# GOD’S EYE · Global situational awareness
+# EYE OSINT · Public-source investigations
 
 [![Operations](https://github.com/thegreatkashif/eye-osint/actions/workflows/operations.yml/badge.svg)](https://github.com/thegreatkashif/eye-osint/actions/workflows/operations.yml) [![EYE CI](https://github.com/thegreatkashif/eye-osint/actions/workflows/ci.yml/badge.svg)](https://github.com/thegreatkashif/eye-osint/actions/workflows/ci.yml)
 
-**EYE v0.6.0** by [thegreatkashif](https://github.com/thegreatkashif) · React, TypeScript, Vite, CesiumJS, FastAPI and SQLite
+**First stable release · v1.0.0** by [thegreatkashif](https://github.com/thegreatkashif) · Next.js, React, TypeScript, Vite, CesiumJS, FastAPI, PostgreSQL and SQLite
 
-Explore public events on a 3D globe, inspect original sources, replay recorded observations and export a daily brief. A separate case workspace preserves evidence and reports.
+Search public catalogs, inspect events on a 3D globe and save a source to a case without leaving EYE OSINT. The original Discover dashboard, cases, evidence verification and research briefs are all part of the same workspace.
+
+![EYE OSINT Discover dashboard](docs/workspace.png)
 
 ![Operations console showing an offline archive, earthquake markers and a historical orbital path](docs/operations.png)
 
-## Run the console
+## Start EYE OSINT
 
 ```sh
 git clone https://github.com/thegreatkashif/eye-osint.git
@@ -16,9 +18,10 @@ cd eye-osint
 docker compose up
 ```
 
-Open [GOD’S EYE on localhost](http://127.0.0.1:8765). The first build downloads dependencies. The demo uses real archived USGS and CISA records and a historical satellite.js orbital example. No API keys required.
+Open [EYE OSINT](http://127.0.0.1:3000) and select **Operations**. The first build downloads dependencies. The demo uses real archived USGS and CISA records and a historical satellite.js orbital example. No API keys required.
 
-- Press **Ctrl+K** and try a city, satellite or catalog ID. Click a record to inspect its timestamp and original source.
+- Start with **Operations → select a quake → Save to case → Save reference**. Open the saved evidence to see the original URL, coordinates, demo or feed status and both timestamps. This records a citation, not a downloaded artifact.
+- In Operations, press **Ctrl+K** and try a city, satellite or catalog ID. Click a record to inspect its timestamp and original source.
 - Use **Connect** to load available feeds. **Sources** shows freshness, failures and configuration requirements. Some feeds require keys or licensing.
 - **Reverse image** supports local visual comparison, exact Commons search and optional Google Web Detection. **Username** checks four public services independently.
 - **Briefing**, **Geofence** and **Link graph** operate on loaded records. The graph also accepts local inventory exports.
@@ -33,13 +36,13 @@ Read the [operator guide](operations/README.md) for native installation, keys, c
 | `operations/server/plugins` | Public feed adapters and local maritime import |
 | `operations/server/store.py` | Normalization, rate limits, SQLite snapshots and replay |
 | `operations/demo` | Attributed offline samples and compressed GeoNames city index |
-| `app` and `frontend` | Separate PostgreSQL case and evidence workspace |
+| `app` and `frontend` | PostgreSQL case and evidence workspace |
 
 ---
 
 ## EYE · Case and evidence workspace
 
-The following instructions cover the separate v0.5 case workspace on port 3000. Its records and access controls are independent from the operations console.
+Operations opens inside EYE OSINT on port 3000. SQLite holds temporary feed history. PostgreSQL stores cases and the references you choose to save. Switching from demo to connected mode never promotes an archived citation to a live observation.
 
 Search four public catalogs, compare original records, and save selected references to a case. Export a chronological brief with source links and check the integrity of stored artifacts.
 
@@ -68,9 +71,9 @@ cd eye-osint
 bash run-local.sh
 ```
 
-Open [EYE](http://127.0.0.1:3000). Stop with Ctrl+C. The first launch installs dependencies and migrates a separate PostgreSQL cluster. The launch script uses a private Unix socket, loopback ports 3000 and 8000, and its own database and evidence paths. It stores data under `~/.local/share/eye-osint` and builds under `~/.cache/eye-osint` unless XDG paths are set. Existing installations remain separate.
+Open [EYE](http://127.0.0.1:3000). Stop with Ctrl+C. The first launch installs dependencies and migrates a separate PostgreSQL cluster. The launch script uses a private Unix socket, loopback ports 3000, 8000 and 8765, and its own database and evidence paths. It stores data under `~/.local/share/eye-osint` and builds under `~/.cache/eye-osint` unless XDG paths are set. Existing installations remain separate.
 
-Use local mode on a trusted single-user machine. It has no login. For authenticated HTTPS on a restricted network, follow the [private deployment and recovery guide](docs/private-production.md). Keep sensitive queries out of public catalogs.
+Use local mode on a trusted single-user machine. It has no login. The separate private deployment profile covers the case workspace only. For authenticated HTTPS on a restricted network, follow the [private deployment and recovery guide](docs/private-production.md). Keep sensitive queries out of public catalogs.
 
 ## Table of Contents
 
@@ -85,7 +88,7 @@ Use local mode on a trusted single-user machine. It has no login. For authentica
 - [Running EYE](#running-eye)
 - [API Reference](#api-reference)
 - [Testing](#testing)
-- [Docker Deployment](#docker-deployment)
+- [Legacy Docker Deployment](#legacy-docker-deployment)
 - [Security and Responsible Use](#security-and-responsible-use)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
@@ -488,7 +491,7 @@ git diff --cached --check
 
 The test suite covers core API behavior, request validation, and SHA-256 utilities. Passing tests do not imply that unimplemented integrations or production security controls have been verified.
 
-## Docker Deployment
+## Legacy Docker Deployment
 
 For private production, use [compose.production.yml and the deployment runbook](docs/private-production.md). The development configuration below must not be exposed to untrusted networks.
 
@@ -519,7 +522,7 @@ The API is published on `127.0.0.1:8787` by the current Compose configuration. C
 - `http://127.0.0.1:8787/health/live`
 - `http://127.0.0.1:8787/health/ready`
 
-Set `NEXT_PUBLIC_EYE_API_URL=http://127.0.0.1:8787` in `frontend/.env.local` before starting the frontend. The current Compose file runs the backend and database. Run the frontend separately using the local development instructions unless and until a frontend container is configured.
+Set `NEXT_PUBLIC_EYE_API_URL=http://127.0.0.1:8787` in `frontend/.env.local` before starting the frontend. The legacy docker-compose.yml runs only the backend and database. Run the frontend separately using the local development instructions unless and until a frontend container is configured.
 
 Do not use the example credentials in a real deployment. This is a development configuration. The private production compose stack uses authentication and HTTPS; it is not authorized for untrusted public multi-user access.
 

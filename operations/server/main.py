@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
@@ -52,5 +53,6 @@ async def feed(
     return await read(name, mode, at)
 
 
-if (ROOT / "web/dist").is_dir():
-    app.mount("/", StaticFiles(directory=ROOT / "web/dist", html=True))
+DIST = Path(os.getenv("EYE_WEB_DIST", ROOT / "web/dist"))
+if DIST.is_dir():
+    app.mount("/", StaticFiles(directory=DIST, html=True))

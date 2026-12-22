@@ -1,15 +1,7 @@
-# EYE investigation workspace
+# EYE OSINT v1.0
 
-Start the API and database using the [project setup guide](../README.md).
-Run the following commands in this directory.
+From the repository root use `docker compose up` or `bash run-local.sh`. Open http://127.0.0.1:3000.
 
-```sh
-npm ci
-npm run dev
-```
+For separate development start both FastAPI services on loopback ports 8000 (cases) and 8765 (Operations). In this directory run `npm ci` and `npm run dev`. The frontend routes /console to Operations. See [setup](../README.md) and [provider details](../operations/README.md).
 
-Open http://localhost:3000. The dashboard starts a domain investigation. In Cases, create a case, edit its details, add a note or capture a public URL. Download stored artifacts or verify their hashes from the evidence list. Download case metadata and evidence provenance using the JSON report button.
-
-The default API address is http://127.0.0.1:8000. To use the Compose backend, set `NEXT_PUBLIC_EYE_API_URL=http://127.0.0.1:8787` in `.env.local` before starting or building the frontend.
-
-Run `npm run lint`, `npm test` and `npm run build` to check changes.
+Use `npm test`, `npm run lint` and `npm run build` for local verification.
