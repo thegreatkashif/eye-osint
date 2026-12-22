@@ -1,0 +1,102 @@
+# GOD’S EYE · Operator guide
+
+This is a single-user public-data console. It runs without an account on one laptop and has no login or tenant isolation. Keep it on loopback. Do not use its observations or predictions for navigation, dispatch, evacuation or any other safety decision.
+
+## Launch
+
+From the repository root with Docker Compose v2 installed, run `docker compose up --build`. Open [the console](http://127.0.0.1:8765). No keys are required. The first build needs internet access to install packages. The demo itself uses bundled assets. Use `docker compose down` to stop it. SQLite history lives in the named volume, separate from the legacy PostgreSQL workspace.
+
+**Without Docker**, use Python 3.12 and Node 24. In the repository root on Linux or macOS, run the following.
+
+```sh
+cd operations
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+(cd web && npm ci && npm run build)
+python -m uvicorn server.main:app --host 127.0.0.1 --port 8765 --no-access-log
+```
+
+Use a current WebGL 2 browser with graphics acceleration. The list and detail views work independently of the 3D map. Vite development mode uses `npm run dev` in `operations/web` with the API running on 8765. Use one API worker so source locks and in-memory lookup throttles are shared.
+
+## Explore
+
+1. Drag to rotate and scroll to zoom. Toggle a layer to filter the globe and stream. Select a point or a record for source, observation time, retrieval time and details. The reset icon returns to the initial view.
+2. **Ctrl+K** or **⌘K** searches the offline city index, loaded call signs, station names, article hosts, advisories and imported domains. Choose a result to fly to it or inspect the source. Esc closes panels.
+3. Search for HELIOS to explore a historical satellite.js orbit at its example epoch. Choose an observer city for the next 24 hours of estimated passes above 10° elevation. A 30-second sampling interval can miss brief passes. No visibility or illumination guarantee is implied.
+4. Move the demo slider to step through USGS observation times. The demo filters by event time, independent of when each file was downloaded. Choose **Connect** to start network retrieval. Live replay selects the last frame fetched at or before each selected timestamp. **Latest** resumes polling.
+5. **Geofence** highlights earthquakes and thermal detections within a radius in kilometers. Emergency squawk reports appear separately from the area filter. These are reports, not confirmed emergencies. The speaker enables a test tone and new-match alerts while live mode is open. FX toggles the boot effect, scanlines, sweep and camera animation.
+6. **Briefing** ranks the visible records from the trailing 24 hours, capped at three per source and twelve overall. The default is a transparent rule ordering by priority and recency. Priority is an interface choice, not a probability or an official severity rating. Download the text with source URLs and UTC timestamps. Optional local Ollama can reorder these items only. Invalid results fall back to the default ordering.
+7. **Link graph** connects source domains to records. Import a local inventory for additional edges. **Cyber desk** lists CISA catalog entries and their required remediation. An entry does not mean a system you use is affected.
+
+## Provenance and freshness
+
+The React and TypeScript UI renders local CesiumJS assets. FastAPI registers plugins in `server/plugins`. Each plugin sets an interval and result cap. The shared store validates coordinates and links, applies a per-source lock, handles failure and stores complete snapshots in SQLite. A browser in live mode checks for changes every 30 seconds. Collection pauses when there are no clients. History retains up to 144 frames per feed and prunes entries older than seven days on writes.
+
+| Display | Meaning |
+| --- | --- |
+| DEMO | Bundled public archive or identified orbital example. No live observations are inferred. |
+| LIVE | A successful network fetch or fresh local file read. Check the separate observation date for age. |
+| CACHED | A saved response inside the refresh interval or an available replay frame. |
+| STALE | Last successful response after an error, or a frame older than twice its interval. |
+| OFF | No records available, no credentials, no bundled snapshot or unavailable provider. |
+
+For the catalog, the observed timestamp is the UTC start of the date added. For articles it is GDELT's first-seen time. For orbital records it is the orbital element epoch. AIS messages without a provider timestamp use receipt time. Search timestamps represent the lookup, not account creation. News locations are never guessed from a publisher's country. Feed URLs may change as the source refreshes. Archive source material separately if you need an immutable record.
+
+## Sources and keys
+
+Export the following environment variables before starting Compose or put them in the untracked repository-root `.env`. Recreate the service after changing settings. Never commit credentials or place them in frontend code. API terms, coverage, quotas and prices can change.
+
+| Source and documentation | Coverage and access |
+| --- | --- |
+| [USGS GeoJSON](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php) · [credits](https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits) | M2.5+ day feed, up to 200 records, 120 seconds. Demo includes an archived subset. |
+| [CelesTrak GP](https://celestrak.org/NORAD/documentation/gp-data-formats.php) · [usage policy](https://celestrak.org/usage-policy.php) | Stations group, up to 30 OMMs, 7,500 seconds. Positions and orbit arcs are SGP4 estimates computed by [satellite.js](https://github.com/shashwatak/satellite-js). The demo uses the project's historical example, with [MIT notice](demo/satellite-license.md). |
+| [OpenSky REST](https://openskynetwork.github.io/opensky-api/rest.html) · [terms](https://opensky-network.org/about/terms-of-use) | Operational use requires prior written agreement. Set `OPENSKY_AGREEMENT=accepted` only with that agreement. Anonymous regional query every 300 seconds, up to 180 airborne positions. `AIR_CENTER=51.47,-0.45` defaults to an area around London, ±2° per axis. Trails reflect consecutive samples. [FAA transponder codes](https://www.faa.gov/air_traffic/publications/atpubs/atc_html/chap5_section_2.html) 7500, 7600 and 7700 raise flags. |
+| [AISStream](https://aisstream.io/) · [archive](https://github.com/aisstream/aisstream) | Existing `AISSTREAM_KEY` only. The provider announced closure on December 31, 2026. The adapter stops January 1 UTC. Samples up to eight seconds every 90 seconds in the Singapore region. The density layer counts sampled positions per 0.2° grid cell. It does not infer routes or long-term shipping volumes. |
+| [NASA FIRMS area API](https://firms.modaps.eosdis.nasa.gov/api/area/) · [NASA Earthdata](https://www.earthdata.nasa.gov/data/tools/firms) | `FIRMS_MAP_KEY`. NASA LANCE FIRMS NOAA-20 VIIRS near-real-time thermal detections, latest 300 in the world/day result, 30 minutes. Heat sources are not necessarily fires. |
+| [GDELT DOC](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) · [use](https://www.gdeltproject.org/about.html) | Up to 40 recent disaster-query headlines every 15 minutes. Incidental mentions may surface. Original publications retain their rights. |
+| [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) · [CC0](https://github.com/CISAGov/kev-data) | 60 latest additions, six-hour refresh. An archive is included. |
+| [Windy Webcams](https://api.windy.com/webcams/version-transfer) · [terms](https://api.windy.com/webcams/terms) | `WINDY_KEY`. Up to ten active public webcam listings from the first response page every 30 minutes. Open provider links to view cameras. No video is stored. Webcams provided by [Windy.com](https://www.windy.com/) · [add a webcam](https://www.windy.com/webcams/add). |
+| [GeoNames](https://www.geonames.org/export/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Offline subset of cities15000, December 22, 2026. Fields selected, sorted by population and compressed. Geographic features and names may be incomplete. |
+| [CesiumJS](https://cesium.com/platform/cesiumjs/) · [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) | Apache 2.0 library with bundled Natural Earth II base imagery. Lighting uses the scene clock. No ion subscription or cloud imagery is required. |
+
+OpenSky, AISStream, FIRMS and Windy were tested with fixtures, without authenticated provider sessions. AISStream's full historical terms and redistribution permission could not be confirmed. Confirm your rights and provider access before enabling restricted feeds. Only use authorized source material. A working API does not imply permission to republish its data.
+
+### Continuing maritime coverage
+
+For your own authorized AIS export, place a CSV in `operations/input` and set `AIS_CSV=/input/ships.csv` for Compose. In native mode give the absolute host path. Columns are `id,title,observed,lat,lon,url`. Use UTC Unix seconds and a public provenance URL. The Coastal layer reads the first 200 rows of a file up to 4 MB once per minute. Supply current positions first and replace the file atomically. This is a file adapter, not another hosted feed.
+
+### Authorized inventory
+
+In Link graph, select a JSON array up to 1.5 MB and 2,000 entries. Each entry needs a domain, kind (IP, Certificate or RDAP), value, source, HTTPS provenance URL, and observed and fetched times in Unix seconds. The following is a schema illustration only.
+
+```json
+[{"domain":"example.org","kind":"IP","value":"192.0.2.1","source":"Inventory example","url":"https://example.org/","observed":1704067200,"fetched":1704067210}]
+```
+
+Records stay in browser memory. The graph uses supplied relationships. It does not scan targets or perform live WHOIS, RDAP or certificate transparency enumeration.
+
+## Image and account research
+
+These buttons can make external requests even when the globe is in demo mode. Use only authorized files and queries. No photo-based identification or account ownership inference is performed.
+
+- **Local reverse image search** compares one file against up to 100 selected images using a 64-bit gradient fingerprint. The difference count is a sorting aid. Unrelated pictures can look alike to this method. Matching digests indicate file reuse candidates.
+- **Search Commons** sends the original SHA-1 digest to the [MediaWiki allimages API](https://www.mediawiki.org/wiki/API:Allimages) under the [API policy](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines). It matches identical file content in Wikimedia Commons, not arbitrary transformations.
+- **Web Detection** is optional. Supply `VISION_KEY` for the [Cloud Vision API](https://docs.cloud.google.com/vision/docs/detecting-web). Confirm before sending a JPEG re-encoded in the browser at up to 1,400 pixels on the longest edge. The app requests matching web pages and full or partial image matches. No key was used in the live check. Review [pricing](https://cloud.google.com/vision/pricing), [data use](https://cloud.google.com/vision/docs/data-usage) and [terms](https://cloud.google.com/terms/service-terms). Billing may be required. Restrict your key and set quotas.
+- **Username** sends one public handle to [GitHub](https://docs.github.com/en/rest/users/users), [GitLab](https://docs.gitlab.com/api/users/), [mastodon.social](https://docs.joinmastodon.org/methods/accounts/) and [Bluesky](https://atproto.com/guides/reading-data). One new query per minute, five-minute memory cache. Only verified exact handle responses receive a public match label. Platforms can reject anonymous requests. A matching handle provides no identity proof. No Instagram scraper or bulk profile search is included. Review [GitHub terms](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service), [GitLab terms](https://about.gitlab.com/terms/), [Mastodon terms](https://mastodon.social/terms) and [Bluesky terms](https://bsky.social/about/support/tos). The complete Mastodon instance terms were not independently verified.
+- **Optional local ranking** works in native mode with a running [Ollama server](https://docs.ollama.com/api/generate) on loopback port 11434 and `OLLAMA_MODEL` set to an installed local model. Review its model license. Only the ordered indexes of existing records are accepted. No model is bundled. The standard Compose container does not connect to a host model.
+
+## Verification
+
+```sh
+# From operations with the virtual environment active
+python -m pip install pytest
+python -m pytest -q server/tests
+cd web
+npm test
+npm run build
+# With the console running and Chrome available
+EYE_TEST_BROWSER=/usr/bin/google-chrome node tests/browser.cjs
+```
+
+CI runs unit tests, starts Compose in a fresh runner and checks the demo in Chrome. Source outages should remain visible under Sources. The local console has no availability guarantee.

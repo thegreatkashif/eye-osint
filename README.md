@@ -1,8 +1,45 @@
-# EYE · Public-source research workspace
+# GOD’S EYE · Global situational awareness
 
-[![EYE CI](https://github.com/thegreatkashif/eye-osint/actions/workflows/ci.yml/badge.svg)](https://github.com/thegreatkashif/eye-osint/actions/workflows/ci.yml)
+[![Operations](https://github.com/thegreatkashif/eye-osint/actions/workflows/operations.yml/badge.svg)](https://github.com/thegreatkashif/eye-osint/actions/workflows/operations.yml) [![EYE CI](https://github.com/thegreatkashif/eye-osint/actions/workflows/ci.yml/badge.svg)](https://github.com/thegreatkashif/eye-osint/actions/workflows/ci.yml)
 
-**Version 0.5.0** · Built by [thegreatkashif](https://github.com/thegreatkashif)
+**EYE v0.6.0** by [thegreatkashif](https://github.com/thegreatkashif) · React, TypeScript, Vite, CesiumJS, FastAPI and SQLite
+
+Explore public events on a 3D globe, inspect original sources, replay recorded observations and export a daily brief. A separate case workspace preserves evidence and reports.
+
+![Operations console showing an offline archive, earthquake markers and a historical orbital path](docs/operations.png)
+
+## Run the console
+
+```sh
+git clone https://github.com/thegreatkashif/eye-osint.git
+cd eye-osint
+docker compose up
+```
+
+Open [GOD’S EYE on localhost](http://127.0.0.1:8765). The first build downloads dependencies. The demo uses real archived USGS and CISA records and a historical satellite.js orbital example. No API keys required.
+
+- Press **Ctrl+K** and try a city, satellite or catalog ID. Click a record to inspect its timestamp and original source.
+- Use **Connect** to load available feeds. **Sources** shows freshness, failures and configuration requirements. Some feeds require keys or licensing.
+- **Reverse image** supports local visual comparison, exact Commons search and optional Google Web Detection. **Username** checks four public services independently.
+- **Briefing**, **Geofence** and **Link graph** operate on loaded records. The graph also accepts local inventory exports.
+
+Read the [operator guide](operations/README.md) for native installation, keys, coverage, privacy, credits, tests and limitations. The console is for trusted local use. It has no login. Keep it off public networks.
+
+## Project structure
+
+| Path | Purpose |
+| --- | --- |
+| `operations/web/src` | Cesium scene, search, orbit propagation, source health, analysis and research tools |
+| `operations/server/plugins` | Public feed adapters and local maritime import |
+| `operations/server/store.py` | Normalization, rate limits, SQLite snapshots and replay |
+| `operations/demo` | Attributed offline samples and compressed GeoNames city index |
+| `app` and `frontend` | Separate PostgreSQL case and evidence workspace |
+
+---
+
+## EYE · Case and evidence workspace
+
+The following instructions cover the separate v0.5 case workspace on port 3000. Its records and access controls are independent from the operations console.
 
 Search four public catalogs, compare original records, and save selected references to a case. Export a chronological brief with source links and check the integrity of stored artifacts.
 
@@ -472,9 +509,9 @@ Replace the placeholder secret in both locations with the same value. This conta
 Then start the configured services:
 
 ```powershell
-docker compose up -d --build
-docker compose ps
-docker compose logs -f api
+docker compose -f docker-compose.yml up -d --build
+docker compose -f docker-compose.yml ps
+docker compose -f docker-compose.yml logs -f api
 ```
 
 The API is published on `127.0.0.1:8787` by the current Compose configuration. Check:
