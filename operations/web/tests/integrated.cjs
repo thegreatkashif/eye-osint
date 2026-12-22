@@ -25,7 +25,9 @@ try{
  if(process.env.EYE_DISPOSABLE_DB==="yes"){
   await page.getByText("Save reference",{exact:true}).click()
   await page.getByText("Open saved evidence →").click()
-  await page.getByText(/USGS · DEMO/).first().waitFor()
+  await page.waitForURL("**/cases/*#evidence-*")
+  await page.locator("dialog[open]").waitFor({state:"hidden"})
+  await page.locator("[id^=evidence-]").filter({hasText:/USGS · DEMO/}).first().waitFor()
  }else await page.getByText("Back to operations").click()
  await page.locator('nav a[href="/"]').click()
  await page.getByText("Username search",{exact:true}).click()

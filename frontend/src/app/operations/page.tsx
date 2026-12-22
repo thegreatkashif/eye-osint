@@ -123,7 +123,11 @@ export default function Operations() {
             Review original source ↗
           </a>
           {saved ? (
-            <Link className="btn primary" href={saved}>
+            <Link
+              className="btn primary"
+              href={saved}
+              onClick={() => dialog.current?.close()}
+            >
               Open saved evidence →
             </Link>
           ) : (
