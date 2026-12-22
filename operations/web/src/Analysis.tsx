@@ -104,7 +104,7 @@ export function Brief({
             onClick={async () => {
               set("Ranking…");
               try {
-                const r = await fetch("/api/prioritize", {
+                const r = await fetch("./api/prioritize", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ titles: items.map((r) => r.title) }),

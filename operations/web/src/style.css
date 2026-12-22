@@ -401,3 +401,4 @@ aside h2 {
 .graph > text {
   pointer-events: none;
 }
+.capture{margin:12px 0;color:var(--cyan);border-color:currentColor}

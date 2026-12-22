@@ -1,5 +1,54 @@
-name: eye-operations
+name: eye-osint
 services:
+  workspace:
+    build:
+      context: ./frontend
+      args:
+        EYE_INTEGRATED: "1"
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      cases:
+        condition: service_healthy
+      operations:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/health/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 8s
+      timeout: 6s
+      retries: 10
+  db:
+    image: postgres:16-alpine
+    # Local trust is restricted to the Unix socket shared with the case API.
+    network_mode: none
+    command: ["postgres", "-c", "listen_addresses="]
+    environment:
+      POSTGRES_USER: eye
+      POSTGRES_DB: eye
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - case_db:/var/lib/postgresql/data
+      - pg_socket:/var/run/postgresql
+    healthcheck:
+      test: ["CMD","pg_isready","-U","eye","-d","eye"]
+      interval: 6s
+      timeout: 4s
+      retries: 12
+  cases:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://eye@/eye?host=/var/run/postgresql
+    volumes:
+      - case_evidence:/app/var/evidence
+      - pg_socket:/var/run/postgresql
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready',timeout=4)"]
+      interval: 6s
+      timeout: 5s
+      retries: 12
   operations:
     build: ./operations
     ports:
@@ -23,3 +72,6 @@ services:
       retries: 6
 volumes:
   eye_history:
+  case_db:
+  case_evidence:
+  pg_socket:

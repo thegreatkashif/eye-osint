@@ -45,7 +45,7 @@ function useFeeds(mode: string, at?: number) {
     fail(false);
     async function update() {
       try {
-        const { sources, history } = await fetch("/api/index", { signal }).then(
+        const { sources, history } = await fetch("./api/index", { signal }).then(
           (r) => r.json(),
         );
         if (signal.aborted) return;
@@ -55,7 +55,7 @@ function useFeeds(mode: string, at?: number) {
           sources.map(async (name: string) => {
             try {
               const r = await fetch(
-                "/api/feed/" + name + "?mode=" + mode + (at ? "&at=" + at : ""),
+                "./api/feed/" + name + "?mode=" + mode + (at ? "&at=" + at : ""),
                 { signal },
               );
               if (!r.ok) throw Error();
@@ -79,7 +79,7 @@ function useFeeds(mode: string, at?: number) {
           }),
         );
         if (mode === "live" && !at && !signal.aborted) {
-          const latest = await fetch("/api/index", { signal }).then((r) =>
+          const latest = await fetch("./api/index", { signal }).then((r) =>
             r.json(),
           );
           if (!signal.aborted) timeline(latest.history);
@@ -117,7 +117,7 @@ function App() {
     failure,
   } = useFeeds(mode, mode === "demo" ? undefined : at);
   const [time, tick] = useState(now);
-  const [tab, open] = useState(""),
+  const [tab, open] = useState(location.hash === "#username" ? "Username" : location.hash === "#images" ? "Reverse image" : ""),
     [query, search] = useState("");
   const [selected, select] = useState(""),
     [focus, fly] = useState<Pos>();
@@ -294,13 +294,13 @@ function App() {
     <div className={motion ? "app fx" : "app"}>
       {motion && (
         <div className="boot">
-          <ScanEye size={46} /> GOD’S EYE / INITIALIZING
+          <ScanEye size={46} /> EYE OSINT / INITIALIZING
         </div>
       )}
       <header>
         <div className="brand">
           <ScanEye size={31} />
-          GOD’S EYE
+          EYE OSINT
         </div>
         <button
           className="command"
@@ -467,6 +467,7 @@ function App() {
                 active.source === "CelesTrak") && (
                 <Passes item={active} clock={clock} />
               )}
+              {window.parent !== window && <button className="capture" onClick={()=>window.parent.postMessage({type:"eye-citation",item:{title:active.title,url:active.url,summary:[active.detail,active.source+" · "+frames[active.source].status,"Observed "+when(active.observed),"Fetched "+when(active.fetched),active.lat!=null?"Coordinates "+active.lat+", "+active.lon:""].filter(Boolean).join("\n")}},location.origin)}>Save to case</button>}
               <a href={active.url} target="_blank" rel="noreferrer">
                 Open source ↗
               </a>

@@ -146,7 +146,7 @@ export default function Discover({
     <>
       <section className="atlas">
         <div className="console stack">
-          <span className="eyebrow">EYE &nbsp; / &nbsp; DISCOVERY</span>
+          <span className="eyebrow">EYE OSINT &nbsp; / &nbsp; DISCOVERY</span>
           <h1>
             Explore public sources<span>.</span>
           </h1>
@@ -162,6 +162,11 @@ export default function Discover({
               </button>
             ))}
           </div>
+          {process.env.NEXT_PUBLIC_OPERATIONS!=="off" && <div className="row discovery-tools">
+            <Link href="/operations">◎ Operations globe</Link>
+            <Link href="/operations?tool=username">Username search</Link>
+            <Link href="/operations?tool=images">Reverse image</Link>
+          </div>}
           {mode === "Photo" ? (
             <Photo />
           ) : (

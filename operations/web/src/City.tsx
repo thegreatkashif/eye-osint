@@ -15,7 +15,7 @@ export function CitySearch({
     if (query.trim().length < 2) return;
     const timer = setTimeout(
       () =>
-        fetch("/api/places?q=" + encodeURIComponent(query.trim()), {
+        fetch("./api/places?q=" + encodeURIComponent(query.trim()), {
           signal: controller.signal,
         })
           .then((r) => (r.ok ? r.json() : []))

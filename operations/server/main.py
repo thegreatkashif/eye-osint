@@ -18,7 +18,7 @@ app.include_router(places_router)
 app.include_router(brief_router)
 app.add_middleware(
     TrustedHostMiddleware,
-    allowed_hosts=["127.0.0.1", "localhost", "testserver", "[::1]"],
+    allowed_hosts=["127.0.0.1", "localhost", "testserver","operations", "[::1]"],
 )
 
 
@@ -29,7 +29,7 @@ async def protect_local_console(request: Request, call_next):
     ) in {"cross-site", "same-site"}:
         return JSONResponse({"detail": "Use the local console"}, 403)
     response = await call_next(request)
-    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
     response.headers["Referrer-Policy"] = "no-referrer"
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"

@@ -11,7 +11,7 @@ type Result = {
   result?: string;
 };
 async function request(route: string, body: object | Blob) {
-  const r = await fetch("/api/" + route, {
+  const r = await fetch("./api/" + route, {
     method: "POST",
     headers:
       body instanceof Blob
@@ -140,7 +140,7 @@ export function Images() {
     { name: string; distance: number; exact: boolean }[]
   >([]);
   useEffect(() => {
-    fetch("/api/index")
+    fetch("./api/index")
       .then((r) => r.json())
       .then((x) => enable(x.vision))
       .catch(() => enable(false));

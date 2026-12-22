@@ -4,7 +4,7 @@ import Shell from "@/components/Shell";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "EYE — Open Intelligence Platform",
+  title: "EYE OSINT — Open Intelligence Platform",
   description:
     "Self-hosted investigation platform for cases, public-source recon and verifiable evidence.",
 };

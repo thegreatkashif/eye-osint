@@ -33,5 +33,8 @@ jobs:
       - name: Exercise offline console in Chrome
         working-directory: operations/web
         run: node tests/browser.cjs
+      - name: Save a demo citation in an isolated case
+        working-directory: operations/web
+        run: EYE_DISPOSABLE_DB=yes node tests/integrated.cjs
       - if: always()
         run: docker compose down -v

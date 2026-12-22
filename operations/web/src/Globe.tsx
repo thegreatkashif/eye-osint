@@ -62,7 +62,7 @@ export function Globe({
       });
       v.targetFrameRate = 30;
       C.TileMapServiceImageryProvider.fromUrl(
-        "/cesium/Assets/Textures/NaturalEarthII/",
+        "./cesium/Assets/Textures/NaturalEarthII/",
       )
         .then((provider) => {
           if (v.isDestroyed()) return;

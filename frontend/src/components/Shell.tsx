@@ -7,6 +7,7 @@ import { api } from "@/lib/eye-api";
 
 const NAV = [
   { href: "/", label: "Discover", icon: "◧" },
+  ...(process.env.NEXT_PUBLIC_OPERATIONS==="off"?[]:[{href:"/operations",label:"Operations",icon:"◎"}]),
   { href: "/cases", label: "Cases", icon: "▤" },
   { href: "/search", label: "Workspace search", icon: "⌕" },
   { href: "/about", label: "About", icon: "ⓘ" },
@@ -41,12 +42,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="app">
+    <div className={pathname==="/operations"?"app ops-app":"app"}>
       <aside className="sidebar">
         <Link href="/" className="brand">
           <span className="brand-mark">◉</span>
           <span>
-            <strong>EYE</strong>
+            <strong>EYE OSINT</strong>
             <small>Open Intelligence</small>
           </span>
         </Link>
