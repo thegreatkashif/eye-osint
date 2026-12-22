@@ -49,6 +49,11 @@ jobs:
           VITE_PUBLIC_SITE=yes npm run build
       - name: Refresh public observations
         run: python -m server.publish
+      - name: Render Windy directory
+        if: github.ref == 'refs/heads/main'
+        env:
+          WINDY_KEY: ${{ secrets.WINDY_KEY }}
+        run: python -m server.windy_page
       - uses: actions/upload-pages-artifact@v3
         with:
           path: operations/web/dist
