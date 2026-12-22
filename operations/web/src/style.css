@@ -401,4 +401,86 @@ aside h2 {
 .graph > text {
   pointer-events: none;
 }
-.capture{margin:12px 0;color:var(--cyan);border-color:currentColor}
+.capture {
+  margin: 12px 0;
+  color: var(--cyan);
+  border-color: currentColor;
+}
+.camLaunch {
+  width: 100%;
+  color: var(--cyan);
+  border-color: #286374;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+.camCredit {
+  font-size: 13px;
+  color: #d0e4e9;
+}
+.camActions,
+.camModes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.camActions {
+  justify-content: space-between;
+}
+.camModes button[aria-pressed="true"] {
+  background: #12464b;
+  color: var(--cyan);
+  border-color: var(--cyan);
+}
+.camFrame {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  border: 1px solid var(--line);
+  background: #01080b;
+}
+.camList {
+  max-height: 42dvh;
+  overflow: auto;
+  scrollbar-color: #285669 transparent;
+}
+.camList .event {
+  min-height: 64px;
+}
+.camList small {
+  color: var(--amber);
+}
+@media (max-width: 820px) {
+  .camLaunch {
+    width: auto;
+    flex: none;
+  }
+  .camCredit {
+    font-size: 13px;
+  }
+  .cams select {
+    max-width: 100%;
+  }
+}
+.camReturn {
+  position: absolute;
+  bottom: 20%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-color: var(--cyan);
+  z-index: 3;
+}
+@media (max-width: 820px) {
+  footer .camCredit {
+    width: 100%;
+  }
+  footer {
+    gap: 5px;
+  }
+}
+.camLink {
+  display: block;
+  white-space: nowrap;
+  min-width: max-content;
+}

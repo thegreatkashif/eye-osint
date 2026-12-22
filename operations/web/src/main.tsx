@@ -1,3 +1,4 @@
+import { Credit, matchesCam, publicCams, Webcams } from "./Webcams";
 import { Notebook, type Citation } from "./Notebook";
 import { direct } from "./live";
 import { hosted, snapshot, publicTime } from "./public";
@@ -143,13 +144,23 @@ function App() {
     times: stored,
     failure,
   } = useFeeds(mode, mode === "demo" ? undefined : at);
+  const [camId, setCamId] = useState("");
+  const cams = hosted ? publicCams : frames.Windy?.records || [];
+  const showCams = mode === "live" && !at && cams.length > 0;
+  function watch(id = "") {
+    setCamId(id);
+    open("World webcams");
+    select("");
+  }
   const [time, tick] = useState(now);
   const [tab, open] = useState(
-      location.hash === "#username"
-        ? "Username"
-        : location.hash === "#images"
-          ? "Reverse image"
-          : "",
+      hosted && publicCams.length && location.hash === "#webcams"
+        ? "World webcams"
+        : location.hash === "#username"
+          ? "Username"
+          : location.hash === "#images"
+            ? "Reverse image"
+            : "",
     ),
     [query, search] = useState("");
   const [selected, select] = useState(""),
@@ -229,7 +240,7 @@ function App() {
     previous.current = new Set(warnings.map((r) => key(r) + r.observed));
   }, [warnings, frames, sound, mode, at]);
   const step = Math.floor(clock / 15) * 15;
-  const dots = useMemo(
+  const eventDots = useMemo(
     () =>
       visible.flatMap<Dot>((r) => {
         if (r.source === "satellite.js" || r.source === "CelesTrak") {
@@ -267,8 +278,27 @@ function App() {
       }),
     [visible, selected, step],
   );
+  const dots = useMemo(
+    () =>
+      hosted && showCams
+        ? eventDots.concat(
+            cams.map((c) => ({
+              id: key(c),
+              source: "Windy",
+              lat: c.lat!,
+              lon: c.lon!,
+              size: 7,
+            })),
+          )
+        : eventDots,
+    [eventDots, showCams, cams],
+  );
   const active = rows.find((r) => key(r) === selected);
   function choose(id: string) {
+    if (showCams && id.startsWith("Windy:")) {
+      watch(id.slice(6));
+      return;
+    }
     select(id);
     open("");
     hide((prev) => prev.filter((s) => s !== id.split(":")[0]));
@@ -389,6 +419,21 @@ function App() {
       </header>
       <main>
         <aside>
+          {!hosted && !showCams && (
+            <a
+              className="tool camLink"
+              href="https://thegreatkashif.github.io/eye-osint/#webcams"
+              target="_blank"
+              rel="noreferrer"
+            >
+              World webcams ↗
+            </a>
+          )}
+          {showCams && (
+            <button className="camLaunch" onClick={() => watch()}>
+              World webcams <b>{cams.length}</b>
+            </button>
+          )}
           <h2>
             <Radio />
             Data layers
@@ -488,7 +533,15 @@ function App() {
               )}
             </div>
           )}
-          {active && (
+          {showCams && selected.startsWith("Windy:") && (
+            <button
+              className="camReturn"
+              onClick={() => watch(selected.slice(6))}
+            >
+              View webcam ↗
+            </button>
+          )}
+          {active && active.source !== "Windy" && (
             <div className="detail">
               <button className="close" onClick={() => select("")}>
                 <X />
@@ -582,22 +635,7 @@ function App() {
         </aside>
       </main>
       <footer>
-        {!!frames.Windy?.records.length && (
-          <span>
-            Webcams provided by{" "}
-            <a href="https://www.windy.com/" target="_blank" rel="noreferrer">
-              windy.com
-            </a>{" "}
-            ·{" "}
-            <a
-              href="https://www.windy.com/webcams/add"
-              target="_blank"
-              rel="noreferrer"
-            >
-              add a webcam
-            </a>
-          </span>
-        )}
+        {showCams && <Credit />}
         <b>{at ? when(at) : mode === "demo" ? "DEMO SNAPSHOT" : "LATEST"}</b>
         <input
           aria-label="Replay captured frames"
@@ -626,6 +664,17 @@ function App() {
               <X />
             </button>
             <h2>{tab}</h2>
+            {tab === "World webcams" && (
+              <Webcams
+                cams={cams}
+                initial={camId}
+                locate={(cam) => {
+                  open("");
+                  select(key(cam));
+                  fly({ lat: cam.lat!, lon: cam.lon!, alt: 140000 });
+                }}
+              />
+            )}
             {tab === "Search" && (
               <>
                 <input
@@ -634,6 +683,20 @@ function App() {
                   value={query}
                   onChange={(e) => search(e.target.value)}
                 />
+                {showCams &&
+                  query.trim().length > 1 &&
+                  cams
+                    .filter((c) => matchesCam(c, query))
+                    .slice(0, 5)
+                    .map((c) => (
+                      <button
+                        key={c.id}
+                        className="tool"
+                        onClick={() => watch(c.id)}
+                      >
+                        Webcam · {c.title}
+                      </button>
+                    ))}
                 {inventory
                   .filter((e) => contains(e.domain + " " + e.value))
                   .slice(0, 15)
@@ -690,6 +753,14 @@ function App() {
             {tab === "Reverse image" && <Images />}
             {tab === "Sources" && (
               <section>
+                {showCams && (
+                  <p>
+                    Windy · {cams.length} cameras ·{" "}
+                    {cams.filter((c) => c.data.live).length} listed live streams
+                    · directory refreshed every six hours. Open World webcams to
+                    view the provider player.
+                  </p>
+                )}
                 {hosted && (
                   <p>
                     Public snapshots · scheduled every 15 minutes. Live browser
