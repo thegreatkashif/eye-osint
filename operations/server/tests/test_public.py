@@ -40,7 +40,12 @@ def test_archive_on_rate_limit():
             return httpx.Response(429)
         assert req.url.host == "data.gdeltproject.org"
         if req.url.path.endswith("lastupdate.txt"):
-            return httpx.Response(200, text="200 x http://example.org/" + name + ".zip")
+            return httpx.Response(
+                200, text="200 x http://example.org/20261222151500.gkg.csv.zip"
+            )
+        if "151500" in req.url.path:
+            return httpx.Response(404)
+        assert req.url.path.endswith(name + ".zip")
         return httpx.Response(200, content=buf.getvalue())
 
     rows = run(news.news, handler)

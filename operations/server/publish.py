@@ -29,7 +29,7 @@ async def build():
     with connect() as db:
         db.execute("CREATE TABLE IF NOT EXISTS public_runs (stamp INTEGER PRIMARY KEY)")
         db.execute(
-            "DELETE FROM attempts WHERE source='GDELT' AND error='HTTP 429' AND NOT EXISTS (SELECT 1 FROM public_runs)"
+            "DELETE FROM attempts WHERE source='GDELT' AND error='HTTP 404' AND stamp < unixepoch()-60"
         )
     latest = await asyncio.gather(*(read(n, "live") for n in PUBLIC))
     for frame in latest:

@@ -82,7 +82,7 @@ async def bulletins(client):
 
 
 async def archive(client):
-    """Read only the current published GKG batch. Never follow manifest URLs."""
+    """Read the latest available 15-minute GKG batch. Never follow manifest URLs."""
     import html
     import io
     import re
@@ -93,14 +93,19 @@ async def archive(client):
     match = re.search(r"/(\d{14}\.gkg\.csv)\.zip\s*$", manifest, re.M)
     if not match:
         raise ValueError("Missing GKG entry")
-    name = match[1]
-    raw = bytearray()
-    async with client.stream("GET", base + name + ".zip") as response:
-        response.raise_for_status()
-        async for chunk in response.aiter_bytes():
-            raw.extend(chunk)
-            if len(raw) > 32_000_000:
-                raise ValueError("Oversize archive")
+    import httpx
+    from datetime import timedelta
+
+    stamp = datetime.strptime(match[1][:14], "%Y%m%d%H%M%S")
+    for lag in (0, 15, 30):
+        name = (stamp - timedelta(minutes=lag)).strftime("%Y%m%d%H%M%S.gkg.csv")
+        try:
+            raw = await download_batch(client, base + name + ".zip")
+            break
+        except httpx.HTTPStatusError as exc:
+            # Some mirrors list a batch before the zip is available.
+            if exc.response.status_code != 404 or lag == 30:
+                raise
     rows = {}
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         if z.getinfo(name).file_size > 110_000_000:
@@ -142,3 +147,14 @@ async def archive(client):
     if not rows:
         raise ValueError("Empty GKG batch")
     return sorted(rows.values(), key=lambda r: -r["rank"])[:40]
+
+
+async def download_batch(client, url):
+    raw = bytearray()
+    async with client.stream("GET", url) as response:
+        response.raise_for_status()
+        async for chunk in response.aiter_bytes():
+            raw.extend(chunk)
+            if len(raw) > 32_000_000:
+                raise ValueError("Oversize archive")
+    return raw
