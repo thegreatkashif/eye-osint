@@ -147,3 +147,19 @@ textarea.input { resize: vertical; }
 .stack label { display: grid; gap: 4px; }
 .source-url, .page-head h1, .evidence { overflow-wrap: anywhere; }
 summary { cursor: pointer; }
+
+/* ---- research workspace ---- */
+.workspace-banner {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;
+  padding: 25px; border: 1px solid rgba(255, 87, 62, 0.32); border-radius: var(--radius);
+  background: radial-gradient(ellipse at top right, rgba(255, 87, 62, 0.09), transparent 55%), var(--panel);
+}
+.workspace-banner h2 { font-size: 22px; font-weight: 650; margin: 6px 0; }
+.workspace-banner div { flex: 1 1 320px; }
+.eyebrow { color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: 0.13em; }
+.pill { background: var(--panel-2); color: var(--dim); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; font-size: 12px; }
+.evidence[id] { scroll-margin-top: 18px; }
+.evidence:target { border-color: var(--accent); }
+.evidence-overview { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.project-credit { padding: 12px 28px 24px; font-size: 13px; }

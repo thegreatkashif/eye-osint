@@ -6,7 +6,7 @@ Developed by **[thegreatkashif](https://github.com/thegreatkashif)**.
 
 EYE is an open-source, self-hosted investigation platform designed to organize cases, preserve evidence metadata, and provide a foundation for responsible Open-Source Intelligence (OSINT) and geospatial analysis.
 
-The project is under active development. Its current focus is building a reliable investigation-management foundation before adding more advanced intelligence collection and analysis capabilities.
+**v0.3.0 — Research workspace** adds local workspace search, evidence chronology and shareable research briefs. EYE is a self-hosted tool for lawful research into public websites, organizations, and authorized source material. It does not identify people from faces, track individuals, scrape social profiles, or search private information. Run it on localhost; it is not a public multi-user service.
 
 <p align="center">
   <strong>Investigate. Correlate. Preserve. Analyze.</strong>
@@ -23,6 +23,7 @@ The project is under active development. Its current focus is building a reliabl
 - [Project Structure](#project-structure)
 - [Getting Started on Windows](#getting-started-on-windows)
 - [Database Configuration](#database-configuration)
+- [Developing on Fedora or another Linux desktop](#developing-on-fedora-or-another-linux-desktop)
 - [Running EYE](#running-eye)
 - [API Reference](#api-reference)
 - [Testing](#testing)
@@ -54,6 +55,15 @@ These are development goals, not claims that every planned module is already ope
 - Store collection timestamps and SHA-256 digest metadata.
 - Retrieve individual evidence records and list evidence associated with a case.
 - Validate request data and reject malformed SHA-256 digest strings.
+
+### Research workspace
+- Search saved case titles/descriptions and evidence titles, notes and source references together without sending search terms to a third party.
+- Limit results to cases or evidence, paginate bounded results, and jump to the original evidence record.
+- Filter a case by keyword or source category; order by collection time (recording time if missing).
+- Review recorded source categories, artifacts and SHA-256 metadata separately from live verification results.
+- Export a chronological research brief as plain text or the existing complete JSON metadata report.
+
+Search queries are literal case-insensitive matches over the local database. They are not internet search, identity matching, or an assertion that a source is correct. Query terms are in a POST body rather than a URL. Search results are limited to the fields needed for navigation.
 
 ### Integrity utilities
 - Calculate SHA-256 hashes from exact byte sequences.
@@ -236,6 +246,52 @@ To inspect the current migration revision:
 python -m alembic current
 ```
 
+## Developing on Fedora or another Linux desktop
+
+The same dependency files work in a POSIX shell; the GitHub Actions workflow uses Python 3.12 and Node.js 24. Use those versions when reproducing CI. Install Git, a compatible Python with venv support, Node.js/npm, and a Chromium-based browser for the browser smoke test. A PostgreSQL server is required for persistent development data, but not for the isolated automated tests below.
+
+From a fresh clone:
+
+```bash
+git clone https://github.com/thegreatkashif/eye-osint.git
+cd eye-osint
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+npm --prefix frontend ci
+```
+
+To run only the tests, continue here without creating a PostgreSQL database:
+
+```bash
+python -m pytest -q
+npm --prefix frontend run lint
+npm --prefix frontend test
+npm --prefix frontend run build
+```
+
+For the browser smoke test, identify your installed Chrome or Chromium executable (for example, with `command -v google-chrome` or `command -v chromium`). Stop any development process occupying loopback ports 8000, 13852 or 19267 before starting the test.
+
+```bash
+export EYE_TEST_BROWSER=/absolute/path/to/chrome-or-chromium
+python -m tests.browser_smoke
+```
+
+Replace the placeholder with the actual executable path. The smoke test starts and stops its own local API, frontend and browser processes, uses a disposable SQLite database and deterministic local source fixtures, and expects the production frontend build from the earlier command.
+
+To run the normal application with persistent data, use a dedicated local PostgreSQL development database and role as described in [Configure PostgreSQL](#5-configure-postgresql). Copy `.env.example` to `.env` if it does not already exist, edit the connection URL privately and run `python -m alembic upgrade head`. In separate terminals:
+
+```bash
+source .venv/bin/activate
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+```bash
+npm --prefix frontend run dev -- --hostname 127.0.0.1
+```
+
+Open http://127.0.0.1:3000. Check `/health/live` and `/health/ready` at port 8000 if the frontend reports the API offline. Never paste a database connection URL containing credentials into a public issue.
+
 ## Running EYE
 
 Start the backend and frontend in separate PowerShell terminals.
@@ -285,6 +341,7 @@ The current API is versioned under `/api/v1`.
 | `POST` | `/api/v1/cases/{case_id}/recon/domain` | Save public DNS records |
 | `GET` | `/api/v1/evidence/{evidence_id}/artifact` | Download artifact bytes |
 | `GET` | `/api/v1/evidence/{evidence_id}/verify` | Recalculate and compare the digest |
+| `POST` | `/api/v1/workspace/search` | Search stored case and evidence metadata |
 
 Both list endpoints accept `limit` (1–100) and `offset`.
 
@@ -325,6 +382,20 @@ Invoke-RestMethod `
 This example records evidence metadata. It does not automatically download or archive the referenced page.
 
 Supported source types currently include `manual`, `url`, `public_record`, `api`, `file`, and `other`.
+
+## Demonstrate the research workflow
+
+Use fictional or publicly licensed project data, not actual people's records. Open a synthetic case, attach a note with a known source, then use **Search** to find a keyword in the note and open the evidence. Filter the case's evidence by type, switch the chronology to oldest first, verify a saved artifact if present, and download the plain-text research brief. The brief distinguishes recorded hash metadata from integrity checks; it does not validate claims or identify subjects.
+
+Example local API request (with the API running):
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/v1/workspace/search \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"public report","scope":"all","limit":20,"offset":0}'
+```
+
+The response contains two bounded arrays, `cases` and `evidence`, and `has_more`. Increase `offset` by `limit` for subsequent pages. Scope can be `all`, `cases` or `evidence`.
 
 ## Testing
 
@@ -401,7 +472,7 @@ EYE is intended for lawful investigations using public information and data sour
 - Keep the API bound to localhost until authentication and authorization are implemented and reviewed.
 - Treat intelligence matches, inferred relationships, and automated analysis as unverified until independently corroborated.
 - Respect privacy, applicable law, source terms, and data-retention requirements.
-- Do not use EYE to gain unauthorized access to devices, accounts, private cameras, or restricted systems.
+- Do not use EYE to gain unauthorized access to devices, accounts, private cameras, or restricted systems. Do not use it to identify someone from an image, track a person, or compile private-person dossiers.
 
 Review [SECURITY.md](SECURITY.md) for the project's security reporting guidance.
 
@@ -413,9 +484,11 @@ Planned areas of development include:
 - [x] End-to-end evidence integrity verification.
 - [x] Safe public-URL collection with SSRF protections.
 - [ ] Domain, IP, DNS, and infrastructure intelligence.
-- [ ] Username and public-profile research integrations.
-- [ ] Geospatial visualization and mapping.
-- [ ] Relationship graphs and entity correlation.
+- [x] Local workspace search and evidence chronology.
+- [x] Plain-text research briefs with source references and hash metadata.
+- [ ] Authorized organization and public-document research integrations.
+- [ ] Mapping non-personal public geographic datasets.
+- [ ] Source relationship visualization for authorized research records.
 - [x] Exportable investigation reports with provenance.
 - [ ] Authentication, authorization, and audit logging.
 - [ ] Optional local AI-assisted analysis.

@@ -53,3 +53,14 @@ test("validation errors are readable", async () => {
   mock.method(globalThis, "fetch", async () => Response.json({detail: [{msg: "Value error, invalid domain"}]}, {status: 422}));
   await assert.rejects(api.runDomainRecon(1, "invalid"), /invalid domain/);
 });
+
+test("workspace search sends a bounded local POST body, not a URL query", async () => {
+  mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(new URL(url).pathname, "/api/v1/workspace/search");
+    assert.equal(new URL(url).search, "");
+    assert.equal(init.method, "POST");
+    assert.deepEqual(JSON.parse(init.body), {query: "Harbour", scope: "evidence", limit: 20, offset: 40});
+    return Response.json({cases: [], evidence: [], has_more: false});
+  });
+  assert.equal((await api.searchWorkspace("Harbour", "evidence", 20, 40)).has_more, false);
+});
