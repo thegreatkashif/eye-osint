@@ -17,3 +17,6 @@ footer{border-top:1px solid var(--line);font-size:12px}footer input{flex:1;accen
 @media(max-width:1100px){main{grid-template-columns:190px minmax(0,1fr) 240px}.clock{display:none}header{gap:6px}}
 @media(max-width:820px){.app{height:auto;display:block}header,footer{flex-wrap:wrap;padding:8px}.command{width:auto}.brand{font-size:14px}kbd{display:none}main{display:flex;flex-direction:column}.stage{height:65dvh;order:-1}aside:not(.stream){display:flex;padding:6px;gap:5px;overflow:auto}aside:not(.stream) h2{display:none}.layer,.tool{white-space:nowrap;width:auto}.stream{height:48dvh}footer{position:sticky;bottom:0}.detail{max-height:70%}footer span{display:none}.tag{max-width:70%}}
 .result{padding:14px 0;border-top:1px solid var(--line)}.modal input,.modal button:not(.event){margin:6px 0}.modal b{font-size:14px}.modal article p{margin:5px 0}
+.graph{width:100%;background:#050c11;margin:10px 0}.graph text{fill:#e1fdff;text-anchor:middle}.graph g{cursor:pointer}.graph g:hover text{fill:var(--amber)}.alertbar{position:absolute;top:78px;left:16px;color:var(--amber);background:#030e14cc;padding:6px}
+aside .tool{padding:7px 8px}aside .layer{padding:8px}aside h2{margin:10px 8px}.modal select{max-width:100%}
+@media(max-width:820px){footer span:first-child{display:block;width:100%}}

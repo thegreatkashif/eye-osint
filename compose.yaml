@@ -1,0 +1,25 @@
+name: eye-operations
+services:
+  operations:
+    build: ./operations
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - eye_history:/data
+      - ./operations/input:/input:ro
+    environment:
+      EYE_DB: /data/history.sqlite
+      OPENSKY_AGREEMENT: ${OPENSKY_AGREEMENT:-}
+      AIR_CENTER: ${AIR_CENTER:-51.47,-0.45}
+      AISSTREAM_KEY: ${AISSTREAM_KEY:-}
+      AIS_CSV: ${AIS_CSV:-}
+      FIRMS_MAP_KEY: ${FIRMS_MAP_KEY:-}
+      WINDY_KEY: ${WINDY_KEY:-}
+      VISION_KEY: ${VISION_KEY:-}
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/index',timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+volumes:
+  eye_history:

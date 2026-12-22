@@ -2,8 +2,8 @@ import {useEffect,useRef,useState} from "react"
 import {type Pos,palette} from "./types"
 declare const Cesium:typeof import("cesium")
 export type Dot=Pos & {id:string;source:string;size:number;path?:Pos[]}
-type Props={dots:Dot[];focus?:Pos;onPick:(id:string)=>void;clock:number;motion:boolean;fence?:Pos & {radius:number};selected?:string}
-export function Globe({dots,focus,onPick,clock,motion,fence,selected}:Props){
+type Props={cells:(Pos & {count:number})[];dots:Dot[];focus?:Pos;onPick:(id:string)=>void;clock:number;motion:boolean;fence?:Pos & {radius:number};selected?:string}
+export function Globe({cells,dots,focus,onPick,clock,motion,fence,selected}:Props){
 const host=useRef<HTMLDivElement>(null),ref=useRef<import("cesium").Viewer|null>(null)
 const pick=useRef(onPick);pick.current=onPick
 const [error,setError]=useState(false)
@@ -46,8 +46,12 @@ for(const d of dots){
  v.entities.add({id:d.id,position:point(d),point:{color,pixelSize:d.size+(selected===d.id?6:0),outlineColor:selected===d.id?C.Color.WHITE:color.withAlpha(.3),outlineWidth:3}})
  if(d.path && d.path.length>1)v.entities.add({polyline:{positions:d.path.map(point),width:3,material:new C.PolylineGlowMaterialProperty({color,glowPower:.3})}})
 }
-if(fence)v.entities.add({position:point(fence),ellipse:{semiMinorAxis:fence.radius*1000,semiMajorAxis:fence.radius*1000,material:C.Color.CYAN.withAlpha(.14),outline:true,outlineColor:C.Color.CYAN,height:1000}})
+for(const cell of cells){
+ const heat=Math.log2(1+cell.count)
+ v.entities.add({position:point(cell),ellipse:{semiMajorAxis:14500,semiMinorAxis:14500,material:C.Color.fromHsl(Math.max(.02,.49-heat*.11),.94,.5,.54),height:50}})
+ }
+ if(fence)v.entities.add({position:point(fence),ellipse:{semiMinorAxis:fence.radius*1000,semiMajorAxis:fence.radius*1000,material:C.Color.CYAN.withAlpha(.14),outline:true,outlineColor:C.Color.CYAN,height:1000}})
 v.scene.requestRender()
-},[dots,selected,fence])
+},[dots,selected,fence,cells])
 return <><div className="globe" ref={host}/>{error&&<p className="notice">3D view unavailable. Enable WebGL 2 and reload. The event list remains available.</p>}</>
 }

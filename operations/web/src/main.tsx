@@ -1,3 +1,6 @@
+import {Brief,FenceEditor} from "./Analysis"
+import {alerts,density,type Fence} from "./analysis"
+import {Graph,type Edge} from "./Graph"
 import {Handles,Images} from "./Research"
 import {orbit} from "./orbit"
 import {Passes} from "./Passes"
@@ -20,7 +23,7 @@ function useFeeds(mode:string,at?:number){
  async function update(){
  try{
  const {sources,history}=await fetch("/api/index",{signal}).then(r=>r.json())
- timeline(history)
+ timeline(mode==="demo"?[]:history)
  fail(false)
  await Promise.all(sources.map(async (name:string)=>{
  try{
@@ -47,10 +50,30 @@ function App(){
  const [hidden,hide]=useState<string[]>([])
  const [motion,effects]=useState(()=>localStorage.fx!=="off"&&!matchMedia("(prefers-reduced-motion: reduce)").matches)
  const [sound,audio]=useState(false)
+ const ctx=useRef<AudioContext|null>(null)
+ const [inventory,store]=useState<Edge[]>([])
+ const [area,fence]=useState<Fence>()
+ const [heat,heatmap]=useState(false)
+ const previous=useRef(new Set<string>())
+ function tone(){
+ const ac=ctx.current??=new AudioContext()
+ void ac.resume()
+ const osc=ac.createOscillator(),gain=ac.createGain()
+ osc.frequency.value=620;osc.frequency.linearRampToValueAtTime(920,ac.currentTime+.13)
+ gain.gain.value=.055;gain.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+.34)
+ osc.connect(gain).connect(ac.destination);osc.start();osc.stop(ac.currentTime+.36)
+ }
  const input=useRef<HTMLInputElement>(null)
  const clock=at||time
  const rows=useMemo(()=>Object.values(frames).flatMap(f=>f.records).sort((a,b)=>b.rank-a.rank||b.observed-a.observed),[frames])
  const visible=useMemo(()=>rows.filter(r=>!hidden.includes(r.source)),[rows,hidden])
+ const warnings=useMemo(()=>alerts(rows,area),[rows,area])
+ const cells=useMemo(()=>heat?density(visible):[],[heat,visible])
+ useEffect(()=>{
+ const current=warnings.filter(r=>frames[r.source]?.status==="LIVE").map(r=>key(r)+r.observed)
+ if(mode==="live"&&!at&&sound&&current.some(id=>!previous.current.has(id)))tone()
+ previous.current=new Set(current)
+ },[warnings,frames,sound,mode,at])
  const step=Math.floor(clock/15)*15
  const dots=useMemo(()=>visible.flatMap<Dot>(r=>{
  if(r.data.EPOCH){
@@ -75,7 +98,7 @@ function App(){
  },[])
  useEffect(()=>{if(tab==="Search")input.current?.focus()},[tab])
  const contains=(s:string)=>s.toLowerCase().includes(query.trim().toLowerCase())
- const tools=["Sources","Briefing","Reverse image","Username"]
+ const tools=["Sources","Briefing","Reverse image","Username","Cyber desk","Link graph","Geofence","Alerts"]
  const card=(r:Item)=><button key={key(r)} className={"event "+(key(r)===selected?"on":"")} onClick={()=>choose(key(r))}><span style={{color:palette[r.source]}}>{r.source} <small>{frames[r.source]?.status}</small></span><b>{r.title}</b><time>{when(r.observed)}</time></button>
  return <div className={motion?"app fx":"app"}>
  {motion&&<div className="boot"><ScanEye size={46}/> GOD’S EYE / INITIALIZING</div>}
@@ -83,35 +106,44 @@ function App(){
  <button className="command" onClick={()=>{open("Search");search("")}}><Search size={15}/>Search <kbd>Ctrl K</kbd></button>
  <div className="push"></div><span className="clock">{when(time)}</span>
  <button onClick={()=>{effects(!motion);localStorage.fx=motion?"off":"on"}}>FX {motion?"ON":"OFF"}</button>
- <button aria-label={sound?"Mute":"Enable sound"} onClick={()=>audio(!sound)}>{sound?<Volume2/>:<VolumeX/>}</button>
+ <button aria-label={sound?"Mute":"Enable sound"} onClick={()=>{if(!sound)tone();audio(!sound)}}>{sound?<Volume2/>:<VolumeX/>}</button>
  <button className="mode" onClick={()=>{changeMode(mode==="demo"?"live":"demo");rewind(undefined);select("");open("");hide([])}}>{mode==="demo"?"DEMO → Connect":"LIVE MODE → Demo"}</button></header>
  <main><aside><h2><Radio/>Data layers</h2>
- {Object.values(frames).map(f=><button key={f.source} className={"layer "+(hidden.includes(f.source)?"dim":"")} aria-pressed={!hidden.includes(f.source)} onClick={()=>hide(hidden.includes(f.source)?hidden.filter(s=>s!==f.source):[...hidden,f.source])}>
+ {Object.values(frames).sort((a,b)=>a.source.localeCompare(b.source)).map(f=><button key={f.source} className={"layer "+(hidden.includes(f.source)?"dim":"")} aria-pressed={!hidden.includes(f.source)} onClick={()=>hide(hidden.includes(f.source)?hidden.filter(s=>s!==f.source):[...hidden,f.source])}>
  <i style={{background:palette[f.source]}}/>{f.source}<span className="push"/><small>{f.status}</small>{f.records.length}</button>)}
  {failure&&<p role="alert">Service unavailable</p>}
- <h2><Activity/>Analysis</h2>{tools.map(t=><button key={t} className="tool" onClick={()=>open(t)}>{t}<span>↗</span></button>)}
+ <h2><Activity/>Analysis</h2>{tools.map(t=><button key={t} className="tool" onClick={()=>open(t)}>{t}{t==="Alerts"?" · "+warnings.length:""}<span>↗</span></button>)}
+ <button className="tool" aria-pressed={heat} onClick={()=>heatmap(!heat)}>Ship density {heat?"ON":"OFF"}</button>
  </aside>
  <section className="stage">
- <Globe dots={dots} selected={selected} motion={motion} clock={clock} focus={focus} onPick={choose}/>
+ <Globe cells={cells} fence={area} dots={dots} selected={selected} motion={motion} clock={clock} focus={focus} onPick={choose}/>
  <div className="tag"><Globe2 size={16}/>{at?"REPLAY":mode==="demo"?"ARCHIVE / DEMO":"CONNECTED SOURCES"} · {dots.length} MAPPED</div>
  <button className="home" aria-label="Reset view" onClick={()=>fly({lat:21,lon:-110,alt:15200000})}><Focus/></button>
- <div className="radar"/>{active&&<div className="detail"><button className="close" onClick={()=>select("")}><X/></button>
+ <div className="radar"/>
+ {(heat||warnings.length>0)&&<div className="alertbar">
+ {warnings.length>0&&<button onClick={()=>open("Alerts")}>{warnings.length} alert matches · {at?"Replay":mode}</button>}
+ {heat&&<span>Ship positions / 0.2° cell · {cells.length} occupied</span>}</div>}{active&&<div className="detail"><button className="close" onClick={()=>select("")}><X/></button>
  <label>{active.source} / {frames[active.source].status}</label><h3>{active.title}</h3>{active.detail}
  <p>Observed {when(active.observed)}<br/>Fetched {when(active.fetched)}</p>
  {active.lat!=null&&<p>{active.lat}, {active.lon}</p>}
  {!!active.data.EPOCH&&<Passes item={active} clock={clock}/>}<a href={active.url} target="_blank" rel="noreferrer">Open source ↗</a>
  </div>}</section>
  <aside className="stream"><h2><Orbit/>Event stream · {visible.length}</h2>{visible.map(card)}{!visible.length&&<p>No visible records. Check sources or enable a layer.</p>}</aside></main>
- <footer><b>{at?when(at):mode==="demo"?"DEMO SNAPSHOT":"LATEST"}</b>
+ <footer>{!!frames.Windy?.records.length&&<span>Webcams provided by <a href="https://www.windy.com/" target="_blank" rel="noreferrer">windy.com</a> · <a href="https://www.windy.com/webcams/add" target="_blank" rel="noreferrer">add a webcam</a></span>}<b>{at?when(at):mode==="demo"?"DEMO SNAPSHOT":"LATEST"}</b>
  <input aria-label="Replay captured frames" type="range" min={0} max={times.length} value={at?times.indexOf(at):times.length} disabled={mode==="demo"||!times.length} onChange={e=>{rewind(times[+e.target.value]);select("")}}/>
  <button onClick={()=>rewind(undefined)}>Latest</button><span>{times.length} frames</span></footer>
  {tab&&<div className="veil" onClick={()=>open("")}><section className="modal" role="dialog" aria-label={tab} onClick={e=>e.stopPropagation()}><button className="close" onClick={()=>open("")}><X/></button><h2>{tab}</h2>
- {tab==="Search"&&<><input ref={input} placeholder="Place, event or record ID" value={query} onChange={e=>search(e.target.value)}/>
+ {tab==="Search"&&<><input ref={input} placeholder="Place, call sign, satellite, domain or record ID" value={query} onChange={e=>search(e.target.value)}/>
+ {inventory.filter(e=>contains(e.domain+" "+e.value)).slice(0,15).map((e,i)=><button className="tool" key={i} onClick={()=>open("Link graph")}>{e.domain} · {e.value}</button>)}
  {Object.entries(places).filter(([n])=>contains(n)).map(([n,p])=><button className="tool" key={n} onClick={()=>{fly({...p});open("");select("")}}>{n} ↗</button>)}
  {rows.filter(r=>contains([r.title,r.source,r.id,r.url,r.detail].join(" "))).slice(0,60).map(card)}</>}
  {tab==="Username"&&<Handles/>}{tab==="Reverse image"&&<Images/>}
- {tab==="Sources"&&Object.values(frames).map(f=><p key={f.source}><b>{f.source} / {f.status}</b> · {f.records.length} records · {f.ttl}s minimum interval<br/>{f.fetched?when(f.fetched):""} {f.error}</p>)}
- {tab==="Briefing"&&visible.slice(0,10).map(card)}
+ {tab==="Sources"&&Object.values(frames).sort((a,b)=>a.source.localeCompare(b.source)).map(f=><p key={f.source}><b>{f.source} / {f.status}</b> · {f.records.length} records · {f.ttl}s minimum interval<br/>{f.fetched?when(f.fetched):""} {f.error}</p>)}
+ {tab==="Briefing"&&<Brief rows={visible} frames={frames} clock={mode==="demo"?Math.max(1,...rows.map(r=>r.fetched)):clock}/>}
+ {tab==="Geofence"&&<FenceEditor value={area} save={f=>{fence(f);open("");if(f)fly({...f,alt:Math.max(400000,f.radius*4000)})}}/>}
+ {tab==="Alerts"&&<><p>Current area matches and reported emergency squawks. No emergency confirmation. Never use for safety decisions.</p>{warnings.length?warnings.map(card):<p>No matches in the loaded records.</p>}</>}
+ {tab==="Cyber desk"&&<><p>Latest CISA Known Exploited Vulnerabilities catalog additions. Use the source link for remediation guidance.</p><button onClick={()=>open("Link graph")}>Review local inventory</button>{rows.filter(r=>r.source==="KEV").map(card)}</>}
+ {tab==="Link graph"&&<Graph items={rows} inventory={inventory} store={store}/>}
  </section></div>}
  </div>
 }

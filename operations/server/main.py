@@ -8,6 +8,8 @@ from . import plugins
 app=FastAPI(title="EYE Operations",docs_url=None,redoc_url=None)
 from .research import router
 app.include_router(router)
+from .brief import router as brief_router
+app.include_router(brief_router)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=["127.0.0.1","localhost","testserver","[::1]"])
 @app.get("/api/index")
 def index():
