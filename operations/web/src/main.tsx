@@ -1,3 +1,5 @@
+import {orbit} from "./orbit"
+import {Passes} from "./Passes"
 import {useState,useMemo,useEffect,useRef} from "react"
 import {createRoot} from "react-dom/client"
 import {ScanEye,Search,Volume2,VolumeX,Orbit,Focus,X,Activity,Radio,Globe2} from "lucide-react"
@@ -24,7 +26,7 @@ function useFeeds(mode:string,at?:number){
  const r=await fetch("/api/feed/"+name+"?mode="+mode+(at?"&at="+at:""),{signal})
  if(!r.ok)throw Error()
  const frame:Frame=await r.json()
- if(!signal.aborted)set(prev=>({...prev,[name]:frame}))
+ if(!signal.aborted)set(prev=>({...prev,[frame.source]:frame}))
  }catch{if(!signal.aborted)set(prev=>({...prev,[name]:{source:name,status:"OFF",records:[],error:"Request failed",fetched:0,ttl:0}}))}
  }))
  }catch{if(!signal.aborted)fail(true)}
@@ -48,7 +50,14 @@ function App(){
  const clock=at||time
  const rows=useMemo(()=>Object.values(frames).flatMap(f=>f.records).sort((a,b)=>b.rank-a.rank||b.observed-a.observed),[frames])
  const visible=useMemo(()=>rows.filter(r=>!hidden.includes(r.source)),[rows,hidden])
- const dots=useMemo(()=>visible.flatMap<Dot>(r=>r.lon!=null&&r.lat!=null?[{id:key(r),source:r.source,lat:r.lat,lon:r.lon,size:5+r.rank/15}]:[]),[visible])
+ const step=Math.floor(clock/15)*15
+ const dots=useMemo(()=>visible.flatMap<Dot>(r=>{
+ if(r.data.EPOCH){
+  const p=orbit(r.data,r.source==="satellite.js"?r.observed:step)
+  if(p)return [{...p,path:selected===key(r)||r.source==="satellite.js"?p.path:undefined,id:key(r),source:r.source,size:9}]
+ }
+ return r.lon!=null&&r.lat!=null?[{id:key(r),source:r.source,lat:r.lat,lon:r.lon,size:5+r.rank/15,path:r.data.trail as Pos[]|undefined,alt:(r.data.trail as Pos[]|undefined)?.at(-1)?.alt}]:[]
+ }),[visible,selected,step])
  const active=rows.find(r=>key(r)===selected)
  function choose(id:string){
  select(id);open("");const d=dots.find(p=>p.id===id)
@@ -89,7 +98,7 @@ function App(){
  <label>{active.source} / {frames[active.source].status}</label><h3>{active.title}</h3>{active.detail}
  <p>Observed {when(active.observed)}<br/>Fetched {when(active.fetched)}</p>
  {active.lat!=null&&<p>{active.lat}, {active.lon}</p>}
- <a href={active.url} target="_blank" rel="noreferrer">Open source ↗</a>
+ {!!active.data.EPOCH&&<Passes item={active} clock={clock}/>}<a href={active.url} target="_blank" rel="noreferrer">Open source ↗</a>
  </div>}</section>
  <aside className="stream"><h2><Orbit/>Event stream · {visible.length}</h2>{visible.map(card)}{!visible.length&&<p>No visible records. Check sources or enable a layer.</p>}</aside></main>
  <footer><b>{at?when(at):mode==="demo"?"DEMO SNAPSHOT":"LATEST"}</b>

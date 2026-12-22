@@ -1,0 +1,33 @@
+[
+  {
+    "source": "satellite.js",
+    "id": "28492",
+    "title": "HELIOS 2A \u00b7 historical OMM",
+    "url": "https://github.com/shashwatak/satellite-js#sample-usage-calculate-look-angles-geodetic-position-etc",
+    "detail": "Historical example from satellite.js \u00b7 simulated at epoch",
+    "data": {
+      "OBJECT_NAME": "HELIOS 2A",
+      "OBJECT_ID": "2004-049A",
+      "EPOCH": "2025-03-26T05:19:34.116960",
+      "MEAN_MOTION": 15.00555103,
+      "ECCENTRICITY": 0.000583,
+      "INCLINATION": 98.3164,
+      "RA_OF_ASC_NODE": 103.8411,
+      "ARG_OF_PERICENTER": 20.5667,
+      "MEAN_ANOMALY": 339.5789,
+      "EPHEMERIS_TYPE": 0,
+      "CLASSIFICATION_TYPE": "U",
+      "NORAD_CAT_ID": 28492,
+      "ELEMENT_SET_NO": 999,
+      "REV_AT_EPOCH": 8655,
+      "BSTAR": 0.00048021,
+      "MEAN_MOTION_DOT": 5.995e-05,
+      "MEAN_MOTION_DDOT": 0
+    },
+    "observed": 1742966374,
+    "fetched": 1797929694,
+    "lat": null,
+    "lon": null,
+    "rank": 15
+  }
+]

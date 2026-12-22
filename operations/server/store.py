@@ -83,7 +83,7 @@ async def read(name,mode="demo",at=None):
         path=ROOT/"demo"/(name+".json")
         if not path.exists():return result("OFF",[],error="No bundled snapshot")
         rows=json.loads(path.read_text())
-        return result("DEMO",rows,rows[0]["fetched"] if rows else 0)
+        return {**result("DEMO",rows,rows[0]["fetched"]), "source":rows[0]["source"]}
     if at is not None:
         stamp,rows=load(name,at)
         return result(("STALE" if at-stamp>ttl*2 else "CACHED") if stamp else "OFF",rows,stamp)
