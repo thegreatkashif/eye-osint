@@ -53,14 +53,14 @@ Export the following environment variables before starting Compose or put them i
 | [CelesTrak GP](https://celestrak.org/NORAD/documentation/gp-data-formats.php) · [usage policy](https://celestrak.org/usage-policy.php) | Stations group, up to 30 OMMs, 7,500 seconds. Positions and orbit arcs are SGP4 estimates computed by [satellite.js](https://github.com/shashwatak/satellite-js). The demo uses the project's historical example, with [MIT notice](demo/satellite-license.md). |
 | [OpenSky REST](https://openskynetwork.github.io/opensky-api/rest.html) · [terms](https://opensky-network.org/about/terms-of-use) | Operational use requires prior written agreement. Set `OPENSKY_AGREEMENT=accepted` only with that agreement. Anonymous regional query every 300 seconds, up to 180 airborne positions. `AIR_CENTER=51.47,-0.45` defaults to an area around London, ±2° per axis. Trails reflect consecutive samples. [FAA transponder codes](https://www.faa.gov/air_traffic/publications/atpubs/atc_html/chap5_section_2.html) 7500, 7600 and 7700 raise flags. |
 | [AISStream](https://aisstream.io/) · [archive](https://github.com/aisstream/aisstream) | Existing `AISSTREAM_KEY` only. The provider announced closure on December 31, 2026. The adapter stops January 1 UTC. Samples up to eight seconds every 90 seconds in the Singapore region. The density layer counts sampled positions per 0.2° grid cell. It does not infer routes or long-term shipping volumes. |
-| [NASA FIRMS area API](https://firms.modaps.eosdis.nasa.gov/api/area/) · [NASA Earthdata](https://www.earthdata.nasa.gov/data/tools/firms) | `FIRMS_MAP_KEY`. NASA LANCE FIRMS NOAA-20 VIIRS near-real-time thermal detections, latest 300 in the world/day result, 30 minutes. Heat sources are not necessarily fires. |
+| [NASA FIRMS area API](https://firms.modaps.eosdis.nasa.gov/api/area/) · [NASA Earthdata](https://www.earthdata.nasa.gov/data/tools/firms) | [Public 24-hour CSV](https://firms.modaps.eosdis.nasa.gov/active_fire/) by default, optional `FIRMS_MAP_KEY` for area API. NASA LANCE FIRMS NOAA-20 VIIRS near-real-time thermal detections, latest 300 in the world/day result, 30 minutes. Heat sources are not necessarily fires. |
 | [GDELT DOC](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) · [use](https://www.gdeltproject.org/about.html) | Up to 40 recent disaster-query headlines every 15 minutes. Incidental mentions may surface. Original publications retain their rights. |
 | [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) · [CC0](https://github.com/CISAGov/kev-data) | 60 latest additions, six-hour refresh. An archive is included. |
 | [Windy Webcams](https://api.windy.com/webcams/version-transfer) · [terms](https://api.windy.com/webcams/terms) | `WINDY_KEY`. Up to ten active public webcam listings from the first response page every 30 minutes. Open provider links to view cameras. No video is stored. Webcams provided by [Windy.com](https://www.windy.com/) · [add a webcam](https://www.windy.com/webcams/add). |
 | [GeoNames](https://www.geonames.org/export/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Offline subset of cities15000, December 22, 2026. Fields selected, sorted by population and compressed. Geographic features and names may be incomplete. |
 | [CesiumJS](https://cesium.com/platform/cesiumjs/) · [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) | Apache 2.0 library with bundled Natural Earth II base imagery. Lighting uses the scene clock. No ion subscription or cloud imagery is required. |
 
-OpenSky, AISStream, FIRMS and Windy were tested with fixtures, without authenticated provider sessions. AISStream's full historical terms and redistribution permission could not be confirmed. Confirm your rights and provider access before enabling restricted feeds. Only use authorized source material. A working API does not imply permission to republish its data.
+OpenSky, AISStream, the keyed FIRMS endpoint and Windy were tested with fixtures, without authenticated provider sessions. AISStream's full historical terms and redistribution permission could not be confirmed. Confirm your rights and provider access before enabling restricted feeds. Only use authorized source material. A working API does not imply permission to republish its data.
 
 ### Continuing maritime coverage
 
@@ -100,3 +100,24 @@ EYE_TEST_BROWSER=/usr/bin/google-chrome node tests/browser.cjs
 ```
 
 CI runs unit tests, starts Compose in a fresh runner and checks the demo in Chrome. Source outages should remain visible under Sources. The local console has no availability guarantee.
+
+## Public edition
+
+[Open EYE OSINT](https://thegreatkashif.github.io/eye-osint/) on GitHub Pages. The public build starts with real observations. The workflow requests a refresh every 15 minutes, with slower sources using their own cache intervals. GitHub scheduling and upstream reporting can lag. Check both timestamps. The rolling cache supports up to twelve replay times, and resets if evicted. CACHED means a saved response. STALE means a failed refresh or an expired snapshot. OFF indicates unavailable data. Only the separate demo view contains example records.
+
+The collector publishes an allowlist of keyless feeds. No private cases, API secrets, local inventory, photo files or account searches are included in builds. Public handle checks go directly from the browser to providers. Browser policies and rate limits may block them. Exact image checks send only a digest to Commons. Use the laptop edition for the original Discover catalogs, private case database, optional Vision, local model and licensed integrations.
+
+- [adsb.lol](https://www.adsb.lol/docs/open-data/api) supplies aircraft around London Heathrow within 40 nautical miles, up to 180 airborne reports. Filtered aircraft data and associated database rights remain available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The original source is linked on every aircraft. Positions and transponder flags may be delayed or erroneous.
+- Fintraffic / digitraffic.fi [marine](https://www.digitraffic.fi/en/marine-traffic/) and [road](https://www.digitraffic.fi/en/road-traffic/) data under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Selected, sorted and normalized up to 180 moving vessels and 90 Finnish camera stations. Images stay on the source site. [Attribution and disclaimers](https://www.digitraffic.fi/en/terms-of-service/).
+- [GDACS bulletins](https://www.gdacs.org/feed_reference.aspx) use publication time and the public-domain 24-hour RSS feed. GDELT news is independent and may report HTTP 429.
+- This is a research display. Do not use it for navigation or safety decisions.
+
+To reproduce the hosted build in a clean checkout, run the following from operations with the Python requirements installed. Use an empty dedicated cache.
+
+```sh
+(cd web && npm ci && VITE_PUBLIC_SITE=yes npm run build)
+EYE_DB="$(mktemp)" python -m server.publish
+python -m http.server 9188 --bind 127.0.0.1 -d web/dist
+```
+
+With Chrome installed, run `EYE_PUBLIC_URL=http://127.0.0.1:9188/ node web/tests/browser.cjs`. The public smoke test queries an example public handle. Use `EYE_TEST_BROWSER` to set the Chromium executable.

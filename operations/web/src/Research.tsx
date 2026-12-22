@@ -1,3 +1,4 @@
+import {hosted,research} from "./public";
 import { useState, useEffect } from "react";
 import { when } from "./types";
 
@@ -11,6 +12,7 @@ type Result = {
   result?: string;
 };
 async function request(route: string, body: object | Blob) {
+  if(hosted) return research(route,body as {handle?:string,sha1?:string})
   const r = await fetch("./api/" + route, {
     method: "POST",
     headers:
@@ -140,6 +142,7 @@ export function Images() {
     { name: string; distance: number; exact: boolean }[]
   >([]);
   useEffect(() => {
+    if(hosted)return;
     fetch("./api/index")
       .then((r) => r.json())
       .then((x) => enable(x.vision))
@@ -278,7 +281,7 @@ export function Images() {
             </>
           ) : (
             <p>
-              Disabled · configure VISION_KEY for matching pages and full or
+              Local edition only · configure VISION_KEY for matching pages and full or
               partial web matches.
             </p>
           )}

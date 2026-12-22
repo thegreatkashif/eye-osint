@@ -46,3 +46,33 @@ def httpx_url(params):
     from urllib.parse import urlencode
 
     return URL + "?" + urlencode(params)
+
+
+@plugin("adsb.lol", 300, cap=180)
+async def regional(client):
+    lat, lon = map(float, os.getenv("AIR_CENTER", "51.47,-0.45").split(","))
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ValueError
+    url = f"https://api.adsb.lol/v2/point/{lat}/{lon}/40"
+    payload = json.loads(await get(client, url))
+    stamp = payload["now"]
+    if stamp > 1e11:
+        stamp /= 1000
+    old = {r["id"]: r for r in load("adsb.lol", int(stamp))[1]}
+    rows = []
+    for a in payload["ac"]:
+        alt = a.get("alt_baro")
+        if not isinstance(alt, (float, int)) or a.get("seen_pos", 999) > 90 or "lat" not in a or "lon" not in a:
+            continue
+        code = a["hex"]
+        observed = int(stamp - a["seen_pos"])
+        prev = old.get(code)
+        trail = prev["data"]["trail"][-9:] if prev and 0 < observed - prev["observed"] < 900 else []
+        trail.append(dict(lat=a["lat"], lon=a["lon"], alt=alt * 0.3048))
+        sq = a.get("squawk", "")
+        alert = sq in {"7500", "7600", "7700"}
+        rows.append(dict(id=code, title=((a.get("flight") or "").strip() or code) + (f" · squawk {sq}" if alert else ""),
+                         observed=observed, lat=a["lat"], lon=a["lon"], url=url,
+                         rank=100 if alert else 20, data=dict(trail=trail, alert=alert),
+                         detail=f"{alt} ft · squawk {sq or 'unknown'} · unconfirmed · adsb.lol ODbL 1.0"))
+    return sorted(rows, key=lambda r: -r["rank"])

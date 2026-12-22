@@ -1,3 +1,4 @@
+import {hosted,snapshot} from "./public";
 import { CitySearch } from "./City";
 import { Brief, FenceEditor } from "./Analysis";
 import { alerts, density, type Fence } from "./analysis";
@@ -45,6 +46,11 @@ function useFeeds(mode: string, at?: number) {
     fail(false);
     async function update() {
       try {
+        if(hosted){
+          const bundle=await snapshot(mode,at,signal)
+          if(!signal.aborted){timeline(bundle.history);set(bundle.frames);fail(false)}
+          return
+        }
         const { sources, history } = await fetch("./api/index", { signal }).then(
           (r) => r.json(),
         );
@@ -100,7 +106,7 @@ function useFeeds(mode: string, at?: number) {
     }
     void update();
     const timer =
-      mode === "live" && !at ? setInterval(update, 30000) : undefined;
+      mode === "live" && !at ? setInterval(update, hosted ? 120000 : 30000) : undefined;
     return () => {
       controller.abort();
       clearInterval(timer);
@@ -109,7 +115,7 @@ function useFeeds(mode: string, at?: number) {
   return { frames, times, failure };
 }
 function App() {
-  const [mode, changeMode] = useState("demo"),
+  const [mode, changeMode] = useState(hosted?"live":"demo"),
     [at, rewind] = useState<number>();
   const {
     frames,
@@ -179,7 +185,7 @@ function App() {
   const cells = useMemo(() => (heat ? density(visible) : []), [heat, visible]);
   useEffect(() => {
     const current = warnings
-      .filter((r) => frames[r.source]?.status === "LIVE")
+      .filter((r) => frames[r.source]?.status === "LIVE" || (hosted && frames[r.source]?.status==="CACHED"))
       .map((r) => key(r) + r.observed);
     if (
       mode === "live" &&
@@ -341,7 +347,7 @@ function App() {
             hide([]);
           }}
         >
-          {mode === "demo" ? "DEMO → Connect" : "LIVE MODE → Demo"}
+          {mode === "demo" ? "DEMO → Connect" : hosted?"PUBLIC → Demo":"LIVE MODE → Demo"}
         </button>
       </header>
       <main>
@@ -418,7 +424,7 @@ function App() {
                 : "REPLAY"
               : mode === "demo"
                 ? "ARCHIVE / DEMO"
-                : "CONNECTED SOURCES"}{" "}
+                : hosted?"PUBLIC SNAPSHOTS":"CONNECTED SOURCES"}{" "}
             · {dots.length} MAPPED
           </div>
           <button
@@ -467,7 +473,7 @@ function App() {
                 active.source === "CelesTrak") && (
                 <Passes item={active} clock={clock} />
               )}
-              {window.parent !== window && <button className="capture" onClick={()=>window.parent.postMessage({type:"eye-citation",item:{title:active.title,url:active.url,summary:[active.detail,active.source+" · "+frames[active.source].status,"Observed "+when(active.observed),"Fetched "+when(active.fetched),active.lat!=null?"Coordinates "+active.lat+", "+active.lon:""].filter(Boolean).join("\n")}},location.origin)}>Save to case</button>}
+              {!hosted && window.parent !== window && <button className="capture" onClick={()=>window.parent.postMessage({type:"eye-citation",item:{title:active.title,url:active.url,summary:[active.detail,active.source+" · "+frames[active.source].status,"Observed "+when(active.observed),"Fetched "+when(active.fetched),active.lat!=null?"Coordinates "+active.lat+", "+active.lon:""].filter(Boolean).join("\n")}},location.origin)}>Save to case</button>}
               <a href={active.url} target="_blank" rel="noreferrer">
                 Open source ↗
               </a>
@@ -589,6 +595,10 @@ function App() {
             )}
             {tab === "Username" && <Handles />}
             {tab === "Reverse image" && <Images />}
+            {tab === "Sources" && <section>
+            {hosted && <p>Public snapshots · scheduled every 15 minutes. Delivery can lag. Check observation and retrieval times. <a href="https://github.com/thegreatkashif/eye-osint">Full local edition ↗</a></p>}
+            <p>Aircraft within 40 nautical miles of the air center · <a href="https://www.adsb.lol/">adsb.lol</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>. Moving vessels and Finnish camera links · filtered <a href="https://www.digitraffic.fi/en/">Fintraffic / digitraffic.fi</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Thermal detections via NASA FIRMS. For research only.</p>
+            </section>}
             {tab === "Sources" &&
               Object.values(frames)
                 .sort((a, b) => a.source.localeCompare(b.source))
@@ -597,7 +607,7 @@ function App() {
                     <b>
                       {f.source} / {f.status}
                     </b>{" "}
-                    · {f.records.length} records · {f.ttl}s minimum interval
+                    · {f.records.length} records · {f.ttl}s provider polling floor
                     <br />
                     {f.fetched ? when(f.fetched) : ""} {f.error}
                   </p>

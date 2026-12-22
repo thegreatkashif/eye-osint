@@ -17,7 +17,27 @@ const { chromium } = require("playwright-core"),
     const click = (name) =>
         p.locator("button").filter({ hasText: name }).first().click(),
       esc = () => p.keyboard.press("Escape");
-    await p.goto("http://127.0.0.1:8765");
+    await p.goto(process.env.EYE_PUBLIC_URL || "http://127.0.0.1:8765");
+    if(process.env.EYE_PUBLIC_URL){
+      await p.locator(".event").first().waitFor()
+      console.log("Feed check", await p.locator(".layer").allTextContents())
+      assert.equal(await p.locator(".layer").count(),9)
+      assert.equal(await p.locator(".layer").filter({hasText:"DEMO"}).count(),0)
+      await click("Sources")
+      await p.getByText(/Public snapshots · scheduled/).waitFor()
+      await esc()
+      await click("Ship density")
+      await click("Ship density ON")
+      await p.getByLabel("Enable sound").click()
+      await p.getByLabel("Mute").click()
+      await click("Username")
+      await p.getByLabel("Public username").fill("github")
+      await click("Check accounts")
+      await p.locator(".result").first().waitFor()
+      console.log("handles",await p.locator(".result label").allTextContents())
+      await esc()
+      await click("PUBLIC → Demo")
+    }
     await p.locator(".event").first().waitFor();
     await p.waitForTimeout(2400);
     assert.equal(await p.locator(".notice").count(), 0);

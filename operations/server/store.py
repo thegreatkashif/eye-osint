@@ -154,11 +154,11 @@ async def read(name, mode="demo", at=None):
             attempt(name, now, "Fetch interrupted")
             try:
                 async with (
-                    asyncio.timeout(20),
+                    asyncio.timeout(65),
                     httpx.AsyncClient(
-                        timeout=14,
+                        timeout=35,
                         headers={
-                            "User-Agent": "EYE-Operations/0.6 (+https://github.com/thegreatkashif/eye-osint)"
+                            "User-Agent": "EYE-Operations/1.1 (+https://github.com/thegreatkashif/eye-osint)"
                         },
                     ) as client,
                 ):

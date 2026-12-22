@@ -1,3 +1,3 @@
-from . import air, firms, kev, news, sea, space, usgs, windy
+from . import fintraffic, air, firms, kev, news, sea, space, usgs, windy
 
-__all__ = ["air", "sea", "news", "firms", "kev", "windy", "usgs", "space"]
+__all__ = ["fintraffic", "air", "sea", "news", "firms", "kev", "windy", "usgs", "space"]

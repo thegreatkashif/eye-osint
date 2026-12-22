@@ -14,7 +14,7 @@ export function alerts(items: Item[], fence?: Fence) {
     (r) =>
       r.data.alert ||
       (fence &&
-        ["USGS", "FIRMS"].includes(r.source) &&
+        ["USGS", "FIRMS", "GDACS"].includes(r.source) &&
         r.lat != null &&
         r.lon != null &&
         distance({ lat: r.lat, lon: r.lon }, fence) <= fence.radius),
@@ -41,7 +41,7 @@ export function density(rows: Item[]) {
   const bins = new Map<string, { lat: number; lon: number; count: number }>();
   for (const r of rows) {
     if (
-      !["AISStream", "Coastal"].includes(r.source) ||
+      !["AISStream", "Coastal", "Baltic AIS"].includes(r.source) ||
       r.lon == null ||
       r.lat == null
     )

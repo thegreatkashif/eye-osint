@@ -1,3 +1,4 @@
+import {hosted} from "./public";
 import { useMemo, useState } from "react";
 import { key, when, type Item, type Frame } from "./types";
 import { daily, type Fence } from "./analysis";
@@ -100,7 +101,7 @@ export function Brief({
           >
             Download sourced brief
           </button>
-          <button
+          <button hidden={hosted}
             onClick={async () => {
               set("Ranking…");
               try {

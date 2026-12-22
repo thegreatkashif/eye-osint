@@ -1,5 +1,7 @@
 # EYE OSINT · Public-source investigations
 
+[Open the public dashboard](https://thegreatkashif.github.io/eye-osint/) · [Coverage and update schedule](operations/README.md#public-edition)
+
 [![Operations](https://github.com/thegreatkashif/eye-osint/actions/workflows/operations.yml/badge.svg)](https://github.com/thegreatkashif/eye-osint/actions/workflows/operations.yml) [![EYE CI](https://github.com/thegreatkashif/eye-osint/actions/workflows/ci.yml/badge.svg)](https://github.com/thegreatkashif/eye-osint/actions/workflows/ci.yml)
 
 **First stable release · v1.0.0** by [thegreatkashif](https://github.com/thegreatkashif) · Next.js, React, TypeScript, Vite, CesiumJS, FastAPI, PostgreSQL and SQLite

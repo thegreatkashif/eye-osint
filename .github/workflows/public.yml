@@ -1,0 +1,56 @@
+name: Public dashboard
+on:
+  push:
+    branches: [main]
+    paths: ['operations/**', '.github/workflows/public.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: operations
+    env:
+      EYE_DB: ${{ github.workspace }}/public-cache/frames.sqlite
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/cache@v4
+        with:
+          path: public-cache
+          key: public-data-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: public-data-v1-
+      - name: Build public client
+        run: |
+          mkdir -p ../public-cache
+          pip install -r requirements.txt
+          cd web
+          npm ci
+          VITE_PUBLIC_SITE=yes npm run build
+      - name: Refresh public observations
+        run: python -m server.publish
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: operations/web/dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
