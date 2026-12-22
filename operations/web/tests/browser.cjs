@@ -18,25 +18,51 @@ const { chromium } = require("playwright-core"),
         p.locator("button").filter({ hasText: name }).first().click(),
       esc = () => p.keyboard.press("Escape");
     await p.goto(process.env.EYE_PUBLIC_URL || "http://127.0.0.1:8765");
-    if(process.env.EYE_PUBLIC_URL){
-      await p.locator(".event").first().waitFor()
-      console.log("Feed check", await p.locator(".layer").allTextContents())
-      assert.equal(await p.locator(".layer").count(),9)
-      assert.equal(await p.locator(".layer").filter({hasText:"DEMO"}).count(),0)
-      await click("Sources")
-      await p.getByText(/Public snapshots · scheduled/).waitFor()
-      await esc()
-      await click("Ship density")
-      await click("Ship density ON")
-      await p.getByLabel("Enable sound").click()
-      await p.getByLabel("Mute").click()
-      await click("Username")
-      await p.getByLabel("Public username").fill("github")
-      await click("Check accounts")
-      await p.locator(".result").first().waitFor()
-      console.log("handles",await p.locator(".result label").allTextContents())
-      await esc()
-      await click("PUBLIC → Demo")
+    if (process.env.EYE_PUBLIC_URL) {
+      await p.locator(".event").first().waitFor();
+      console.log("Feed check", await p.locator(".layer").allTextContents());
+      assert.equal(await p.locator(".layer").count(), 9);
+      assert.equal(
+        await p.locator(".layer").filter({ hasText: "DEMO" }).count(),
+        0,
+      );
+      await click("Sources");
+      await p.getByText(/Public snapshots · scheduled/).waitFor();
+      await esc();
+      await click("Ship density");
+      await click("Ship density ON");
+      await p.getByLabel("Enable sound").click();
+      await p.getByLabel("Mute").click();
+      console.log(
+        "After direct refresh",
+        await p.locator(".layer").allTextContents(),
+      );
+      await p.locator(".event").first().click();
+      await click("Save to case");
+      const exportFile = p.waitForEvent("download");
+      await click("Download case");
+      const citation = JSON.parse(
+        require("fs").readFileSync(await (await exportFile).path(), "utf8"),
+      )[0];
+      assert.ok(
+        citation.url &&
+          citation.observed &&
+          citation.fetched &&
+          citation.status !== "DEMO",
+      );
+      await click("Remove reference");
+      await esc();
+      await esc();
+      await click("Username");
+      await p.getByLabel("Public username").fill("github");
+      await click("Check accounts");
+      await p.locator(".result").first().waitFor();
+      console.log(
+        "handles",
+        await p.locator(".result label").allTextContents(),
+      );
+      await esc();
+      await click("PUBLIC → Demo");
     }
     await p.locator(".event").first().waitFor();
     await p.waitForTimeout(2400);

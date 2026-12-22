@@ -1,4 +1,4 @@
-import {cityMatches} from "./public";
+import { cityMatches } from "./public";
 import { useState, useEffect } from "react";
 import type { Pos } from "./types";
 type City = Pos & { name: string; country: string; id: number };
@@ -16,7 +16,7 @@ export function CitySearch({
     if (query.trim().length < 2) return;
     const timer = setTimeout(
       () =>
-        cityMatches(query,controller.signal)
+        cityMatches(query, controller.signal)
           .then(set)
           .catch(() => {}),
       150,

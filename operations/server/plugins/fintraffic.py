@@ -1,4 +1,5 @@
 """Filtered Fintraffic observations under CC BY 4.0."""
+
 import json
 from datetime import datetime
 
@@ -18,9 +19,17 @@ async def ships(client):
         lon, lat = feature["geometry"]["coordinates"][:2]
         if not props.get("timestampExternal") or not 0 < (props.get("sog") or 0) < 100:
             continue
-        rows.append(dict(id=str(feature["mmsi"]), title=f"AIS {feature['mmsi']} · {props['sog']} kn",
-                         lat=lat, lon=lon, url=AIS, observed=props["timestampExternal"] // 1000,
-                         detail="Moving vessels · " + CREDIT))
+        rows.append(
+            dict(
+                id=str(feature["mmsi"]),
+                title=f"AIS {feature['mmsi']} · {props['sog']} kn",
+                lat=lat,
+                lon=lon,
+                url=AIS,
+                observed=props["timestampExternal"] // 1000,
+                detail="Moving vessels · " + CREDIT,
+            )
+        )
     return sorted(rows, key=lambda r: -r["observed"])
 
 
@@ -28,7 +37,12 @@ async def ships(client):
 async def cameras(client):
     sites = json.loads(await get(client, CAM, headers=HEADERS))["features"]
     frames = json.loads(await get(client, CAM + "/data", headers=HEADERS))["stations"]
-    times = {p["id"]: p["measuredTime"] for s in frames for p in s["presets"] if p.get("measuredTime")}
+    times = {
+        p["id"]: p["measuredTime"]
+        for s in frames
+        for p in s["presets"]
+        if p.get("measuredTime")
+    }
     rows = []
     for site in sites:
         props = site["properties"]
@@ -38,9 +52,16 @@ async def cameras(client):
         for p in props["presets"]:
             pid = p["id"]
             if p.get("inCollection") and pid in times and pid.isalnum():
-                rows.append(dict(id=pid, title=props["name"].replace("_", " "),
-                                 observed=int(datetime.fromisoformat(times[pid]).timestamp()),
-                                 url=f"https://weathercam.digitraffic.fi/{pid}.jpg",
-                                 lat=lat, lon=lon, detail="Latest road image · " + CREDIT))
+                rows.append(
+                    dict(
+                        id=pid,
+                        title=props["name"].replace("_", " "),
+                        observed=int(datetime.fromisoformat(times[pid]).timestamp()),
+                        url=f"https://weathercam.digitraffic.fi/{pid}.jpg",
+                        lat=lat,
+                        lon=lon,
+                        detail="Latest road image · " + CREDIT,
+                    )
+                )
                 break
     return sorted(rows, key=lambda r: -r["observed"])

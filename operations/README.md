@@ -121,3 +121,5 @@ python -m http.server 9188 --bind 127.0.0.1 -d web/dist
 ```
 
 With Chrome installed, run `EYE_PUBLIC_URL=http://127.0.0.1:9188/ node web/tests/browser.cjs`. The public smoke test queries an example public handle. Use `EYE_TEST_BROWSER` to set the Chromium executable.
+
+The public case notebook holds references in memory until the page reloads. Download the JSON case file to retain them. When the public live view is open, the browser also checks USGS, Fintraffic AIS and road camera timestamps directly. Browser restrictions can prevent a live check. The published snapshot remains available then. Replay uses the scheduled observations. On Pages, or if local GDELT DOC fails, EYE reads the [GDELT 2.1 GKG batch](https://www.gdeltproject.org/data.html), labels its batch time and prioritizes disaster headlines among general news.

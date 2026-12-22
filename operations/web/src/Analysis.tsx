@@ -1,4 +1,4 @@
-import {hosted} from "./public";
+import { hosted } from "./public";
 import { useMemo, useState } from "react";
 import { key, when, type Item, type Frame } from "./types";
 import { daily, type Fence } from "./analysis";
@@ -22,9 +22,9 @@ export function FenceEditor({
       }}
     >
       <p>
-        Highlight earthquakes and thermal detections inside a circle. Audio
-        applies to new observations while the live view is open. Emergency
-        squawk reports are shown regardless of this fence.
+        Highlight earthquakes, GDACS bulletins and thermal detections inside a
+        circle. Audio applies to new observations while the live view is open.
+        Emergency squawk reports are shown regardless of this fence.
       </p>
       {(["lat", "lon", "radius"] as const).map((k, i) => (
         <label key={k}>
@@ -101,7 +101,8 @@ export function Brief({
           >
             Download sourced brief
           </button>
-          <button hidden={hosted}
+          <button
+            hidden={hosted}
             onClick={async () => {
               set("Ranking…");
               try {
