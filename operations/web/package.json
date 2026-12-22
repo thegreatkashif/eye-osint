@@ -26,5 +26,8 @@
     "satellite.js": "^7.2.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
   }
 }

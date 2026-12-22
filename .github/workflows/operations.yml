@@ -30,5 +30,8 @@ jobs:
           curl -fsS http://127.0.0.1:8765/api/feed/USGS | python -c 'import json,sys; f=json.load(sys.stdin); assert f["status"]=="DEMO" and f["records"]'
           curl -fsS http://127.0.0.1:8765/ | grep "Cesium.js"
           curl -fsS http://127.0.0.1:8765/cesium/Assets/Textures/NaturalEarthII/tilemapresource.xml > /dev/null
+      - name: Exercise offline console in Chrome
+        working-directory: operations/web
+        run: node tests/browser.cjs
       - if: always()
         run: docker compose down -v

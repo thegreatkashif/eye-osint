@@ -1,150 +1,665 @@
-import {Brief,FenceEditor} from "./Analysis"
-import {alerts,density,type Fence} from "./analysis"
-import {Graph,type Edge} from "./Graph"
-import {Handles,Images} from "./Research"
-import {orbit} from "./orbit"
-import {Passes} from "./Passes"
-import {useState,useMemo,useEffect,useRef} from "react"
-import {createRoot} from "react-dom/client"
-import {ScanEye,Search,Volume2,VolumeX,Orbit,Focus,X,Activity,Radio,Globe2} from "lucide-react"
-import {Globe,type Dot} from "./Globe"
-import {key,when,places,palette,type Item,type Frame,type Pos} from "./types"
-import "./style.css"
+import { CitySearch } from "./City";
+import { Brief, FenceEditor } from "./Analysis";
+import { alerts, density, type Fence } from "./analysis";
+import { Graph, type Edge } from "./Graph";
+import { Handles, Images } from "./Research";
+import { orbit } from "./orbit";
+import { Passes } from "./Passes";
+import { useState, useMemo, useEffect, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ScanEye,
+  Search,
+  Volume2,
+  VolumeX,
+  Orbit,
+  Focus,
+  X,
+  Activity,
+  Radio,
+  Globe2,
+} from "lucide-react";
+import { Globe, type Dot } from "./Globe";
+import {
+  key,
+  when,
+  places,
+  palette,
+  type Item,
+  type Frame,
+  type Pos,
+} from "./types";
+import "./style.css";
 
-function now(){return Math.floor(Date.now()/1000)}
-function useFeeds(mode:string,at?:number){
- const [frames,set]=useState<Record<string,Frame>>({})
- const [times,timeline]=useState<number[]>([])
- const [failure,fail]=useState(false)
- useEffect(()=>{
- const controller=new AbortController()
- const signal=controller.signal
- set({});fail(false)
- async function update(){
- try{
- const {sources,history}=await fetch("/api/index",{signal}).then(r=>r.json())
- timeline(mode==="demo"?[]:history)
- fail(false)
- await Promise.all(sources.map(async (name:string)=>{
- try{
- const r=await fetch("/api/feed/"+name+"?mode="+mode+(at?"&at="+at:""),{signal})
- if(!r.ok)throw Error()
- const frame:Frame=await r.json()
- if(!signal.aborted)set(prev=>({...prev,[frame.source]:frame}))
- }catch{if(!signal.aborted)set(prev=>({...prev,[name]:{source:name,status:"OFF",records:[],error:"Request failed",fetched:0,ttl:0}}))}
- }))
- }catch{if(!signal.aborted)fail(true)}
- }
- void update()
- const timer=mode==="live"&&!at?setInterval(update,30000):undefined
- return ()=>{controller.abort();clearInterval(timer)}
- },[mode,at])
- return {frames,times,failure}
+function now() {
+  return Math.floor(Date.now() / 1000);
 }
-function App(){
- const [mode,changeMode]=useState("demo"),[at,rewind]=useState<number>()
- const {frames,times,failure}=useFeeds(mode,at)
- const [time,tick]=useState(now)
- const [tab,open]=useState(""),[query,search]=useState("")
- const [selected,select]=useState(""),[focus,fly]=useState<Pos>()
- const [hidden,hide]=useState<string[]>([])
- const [motion,effects]=useState(()=>localStorage.fx!=="off"&&!matchMedia("(prefers-reduced-motion: reduce)").matches)
- const [sound,audio]=useState(false)
- const ctx=useRef<AudioContext|null>(null)
- const [inventory,store]=useState<Edge[]>([])
- const [area,fence]=useState<Fence>()
- const [heat,heatmap]=useState(false)
- const previous=useRef(new Set<string>())
- function tone(){
- const ac=ctx.current??=new AudioContext()
- void ac.resume()
- const osc=ac.createOscillator(),gain=ac.createGain()
- osc.frequency.value=620;osc.frequency.linearRampToValueAtTime(920,ac.currentTime+.13)
- gain.gain.value=.055;gain.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+.34)
- osc.connect(gain).connect(ac.destination);osc.start();osc.stop(ac.currentTime+.36)
- }
- const input=useRef<HTMLInputElement>(null)
- const clock=at||time
- const rows=useMemo(()=>Object.values(frames).flatMap(f=>f.records).sort((a,b)=>b.rank-a.rank||b.observed-a.observed),[frames])
- const visible=useMemo(()=>rows.filter(r=>!hidden.includes(r.source)),[rows,hidden])
- const warnings=useMemo(()=>alerts(rows,area),[rows,area])
- const cells=useMemo(()=>heat?density(visible):[],[heat,visible])
- useEffect(()=>{
- const current=warnings.filter(r=>frames[r.source]?.status==="LIVE").map(r=>key(r)+r.observed)
- if(mode==="live"&&!at&&sound&&current.some(id=>!previous.current.has(id)))tone()
- previous.current=new Set(current)
- },[warnings,frames,sound,mode,at])
- const step=Math.floor(clock/15)*15
- const dots=useMemo(()=>visible.flatMap<Dot>(r=>{
- if(r.data.EPOCH){
-  const p=orbit(r.data,r.source==="satellite.js"?r.observed:step)
-  if(p)return [{...p,path:selected===key(r)||r.source==="satellite.js"?p.path:undefined,id:key(r),source:r.source,size:9}]
- }
- return r.lon!=null&&r.lat!=null?[{id:key(r),source:r.source,lat:r.lat,lon:r.lon,size:5+r.rank/15,path:r.data.trail as Pos[]|undefined,alt:(r.data.trail as Pos[]|undefined)?.at(-1)?.alt}]:[]
- }),[visible,selected,step])
- const active=rows.find(r=>key(r)===selected)
- function choose(id:string){
- select(id);open("");const d=dots.find(p=>p.id===id)
- if(d)fly({lon:d.lon,lat:d.lat,alt:Math.max(2100000,(d.alt||0)*2)})
- }
- useEffect(()=>{
- const timer=setInterval(()=>tick(now()),1000)
- function press(e:KeyboardEvent){
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();open("Search");search("")}
- if(e.key==="Escape"){open("");select("")}
- }
- window.addEventListener("keydown",press)
- return ()=>{clearInterval(timer);window.removeEventListener("keydown",press)}
- },[])
- useEffect(()=>{if(tab==="Search")input.current?.focus()},[tab])
- const contains=(s:string)=>s.toLowerCase().includes(query.trim().toLowerCase())
- const tools=["Sources","Briefing","Reverse image","Username","Cyber desk","Link graph","Geofence","Alerts"]
- const card=(r:Item)=><button key={key(r)} className={"event "+(key(r)===selected?"on":"")} onClick={()=>choose(key(r))}><span style={{color:palette[r.source]}}>{r.source} <small>{frames[r.source]?.status}</small></span><b>{r.title}</b><time>{when(r.observed)}</time></button>
- return <div className={motion?"app fx":"app"}>
- {motion&&<div className="boot"><ScanEye size={46}/> GOD’S EYE / INITIALIZING</div>}
- <header><div className="brand"><ScanEye size={31}/>GOD’S EYE</div>
- <button className="command" onClick={()=>{open("Search");search("")}}><Search size={15}/>Search <kbd>Ctrl K</kbd></button>
- <div className="push"></div><span className="clock">{when(time)}</span>
- <button onClick={()=>{effects(!motion);localStorage.fx=motion?"off":"on"}}>FX {motion?"ON":"OFF"}</button>
- <button aria-label={sound?"Mute":"Enable sound"} onClick={()=>{if(!sound)tone();audio(!sound)}}>{sound?<Volume2/>:<VolumeX/>}</button>
- <button className="mode" onClick={()=>{changeMode(mode==="demo"?"live":"demo");rewind(undefined);select("");open("");hide([])}}>{mode==="demo"?"DEMO → Connect":"LIVE MODE → Demo"}</button></header>
- <main><aside><h2><Radio/>Data layers</h2>
- {Object.values(frames).sort((a,b)=>a.source.localeCompare(b.source)).map(f=><button key={f.source} className={"layer "+(hidden.includes(f.source)?"dim":"")} aria-pressed={!hidden.includes(f.source)} onClick={()=>hide(hidden.includes(f.source)?hidden.filter(s=>s!==f.source):[...hidden,f.source])}>
- <i style={{background:palette[f.source]}}/>{f.source}<span className="push"/><small>{f.status}</small>{f.records.length}</button>)}
- {failure&&<p role="alert">Service unavailable</p>}
- <h2><Activity/>Analysis</h2>{tools.map(t=><button key={t} className="tool" onClick={()=>open(t)}>{t}{t==="Alerts"?" · "+warnings.length:""}<span>↗</span></button>)}
- <button className="tool" aria-pressed={heat} onClick={()=>heatmap(!heat)}>Ship density {heat?"ON":"OFF"}</button>
- </aside>
- <section className="stage">
- <Globe cells={cells} fence={area} dots={dots} selected={selected} motion={motion} clock={clock} focus={focus} onPick={choose}/>
- <div className="tag"><Globe2 size={16}/>{at?"REPLAY":mode==="demo"?"ARCHIVE / DEMO":"CONNECTED SOURCES"} · {dots.length} MAPPED</div>
- <button className="home" aria-label="Reset view" onClick={()=>fly({lat:21,lon:-110,alt:15200000})}><Focus/></button>
- <div className="radar"/>
- {(heat||warnings.length>0)&&<div className="alertbar">
- {warnings.length>0&&<button onClick={()=>open("Alerts")}>{warnings.length} alert matches · {at?"Replay":mode}</button>}
- {heat&&<span>Ship positions / 0.2° cell · {cells.length} occupied</span>}</div>}{active&&<div className="detail"><button className="close" onClick={()=>select("")}><X/></button>
- <label>{active.source} / {frames[active.source].status}</label><h3>{active.title}</h3>{active.detail}
- <p>Observed {when(active.observed)}<br/>Fetched {when(active.fetched)}</p>
- {active.lat!=null&&<p>{active.lat}, {active.lon}</p>}
- {!!active.data.EPOCH&&<Passes item={active} clock={clock}/>}<a href={active.url} target="_blank" rel="noreferrer">Open source ↗</a>
- </div>}</section>
- <aside className="stream"><h2><Orbit/>Event stream · {visible.length}</h2>{visible.map(card)}{!visible.length&&<p>No visible records. Check sources or enable a layer.</p>}</aside></main>
- <footer>{!!frames.Windy?.records.length&&<span>Webcams provided by <a href="https://www.windy.com/" target="_blank" rel="noreferrer">windy.com</a> · <a href="https://www.windy.com/webcams/add" target="_blank" rel="noreferrer">add a webcam</a></span>}<b>{at?when(at):mode==="demo"?"DEMO SNAPSHOT":"LATEST"}</b>
- <input aria-label="Replay captured frames" type="range" min={0} max={times.length} value={at?times.indexOf(at):times.length} disabled={mode==="demo"||!times.length} onChange={e=>{rewind(times[+e.target.value]);select("")}}/>
- <button onClick={()=>rewind(undefined)}>Latest</button><span>{times.length} frames</span></footer>
- {tab&&<div className="veil" onClick={()=>open("")}><section className="modal" role="dialog" aria-label={tab} onClick={e=>e.stopPropagation()}><button className="close" onClick={()=>open("")}><X/></button><h2>{tab}</h2>
- {tab==="Search"&&<><input ref={input} placeholder="Place, call sign, satellite, domain or record ID" value={query} onChange={e=>search(e.target.value)}/>
- {inventory.filter(e=>contains(e.domain+" "+e.value)).slice(0,15).map((e,i)=><button className="tool" key={i} onClick={()=>open("Link graph")}>{e.domain} · {e.value}</button>)}
- {Object.entries(places).filter(([n])=>contains(n)).map(([n,p])=><button className="tool" key={n} onClick={()=>{fly({...p});open("");select("")}}>{n} ↗</button>)}
- {rows.filter(r=>contains([r.title,r.source,r.id,r.url,r.detail].join(" "))).slice(0,60).map(card)}</>}
- {tab==="Username"&&<Handles/>}{tab==="Reverse image"&&<Images/>}
- {tab==="Sources"&&Object.values(frames).sort((a,b)=>a.source.localeCompare(b.source)).map(f=><p key={f.source}><b>{f.source} / {f.status}</b> · {f.records.length} records · {f.ttl}s minimum interval<br/>{f.fetched?when(f.fetched):""} {f.error}</p>)}
- {tab==="Briefing"&&<Brief rows={visible} frames={frames} clock={mode==="demo"?Math.max(1,...rows.map(r=>r.fetched)):clock}/>}
- {tab==="Geofence"&&<FenceEditor value={area} save={f=>{fence(f);open("");if(f)fly({...f,alt:Math.max(400000,f.radius*4000)})}}/>}
- {tab==="Alerts"&&<><p>Current area matches and reported emergency squawks. No emergency confirmation. Never use for safety decisions.</p>{warnings.length?warnings.map(card):<p>No matches in the loaded records.</p>}</>}
- {tab==="Cyber desk"&&<><p>Latest CISA Known Exploited Vulnerabilities catalog additions. Use the source link for remediation guidance.</p><button onClick={()=>open("Link graph")}>Review local inventory</button>{rows.filter(r=>r.source==="KEV").map(card)}</>}
- {tab==="Link graph"&&<Graph items={rows} inventory={inventory} store={store}/>}
- </section></div>}
- </div>
+function useFeeds(mode: string, at?: number) {
+  const [frames, set] = useState<Record<string, Frame>>({});
+  const [times, timeline] = useState<number[]>([]);
+  const [failure, fail] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = controller.signal;
+    set({});
+    fail(false);
+    async function update() {
+      try {
+        const { sources, history } = await fetch("/api/index", { signal }).then(
+          (r) => r.json(),
+        );
+        if (signal.aborted) return;
+        timeline(mode === "demo" ? [] : history);
+        fail(false);
+        await Promise.all(
+          sources.map(async (name: string) => {
+            try {
+              const r = await fetch(
+                "/api/feed/" + name + "?mode=" + mode + (at ? "&at=" + at : ""),
+                { signal },
+              );
+              if (!r.ok) throw Error();
+              const frame: Frame = await r.json();
+              if (!signal.aborted)
+                set((prev) => ({ ...prev, [frame.source]: frame }));
+            } catch {
+              if (!signal.aborted)
+                set((prev) => ({
+                  ...prev,
+                  [name]: {
+                    source: name,
+                    status: "OFF",
+                    records: [],
+                    error: "Request failed",
+                    fetched: 0,
+                    ttl: 0,
+                  },
+                }));
+            }
+          }),
+        );
+        if (mode === "live" && !at && !signal.aborted) {
+          const latest = await fetch("/api/index", { signal }).then((r) =>
+            r.json(),
+          );
+          if (!signal.aborted) timeline(latest.history);
+        }
+      } catch {
+        if (!signal.aborted) {
+          fail(true);
+          set((prev) =>
+            Object.fromEntries(
+              Object.entries(prev).map(([name, f]) => [
+                name,
+                { ...f, status: f.records.length ? "STALE" : "OFF" },
+              ]),
+            ),
+          );
+        }
+      }
+    }
+    void update();
+    const timer =
+      mode === "live" && !at ? setInterval(update, 30000) : undefined;
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, [mode, at]);
+  return { frames, times, failure };
 }
-createRoot(document.getElementById("root")!).render(<App/>)
+function App() {
+  const [mode, changeMode] = useState("demo"),
+    [at, rewind] = useState<number>();
+  const {
+    frames,
+    times: stored,
+    failure,
+  } = useFeeds(mode, mode === "demo" ? undefined : at);
+  const [time, tick] = useState(now);
+  const [tab, open] = useState(""),
+    [query, search] = useState("");
+  const [selected, select] = useState(""),
+    [focus, fly] = useState<Pos>();
+  const [hidden, hide] = useState<string[]>([]);
+  const [motion, effects] = useState(
+    () =>
+      localStorage.fx !== "off" &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  const [sound, audio] = useState(false);
+  const ctx = useRef<AudioContext | null>(null);
+  const [root, setRoot] = useState("");
+  const [inventory, store] = useState<Edge[]>([]);
+  const [area, fence] = useState<Fence>();
+  const [heat, heatmap] = useState(false);
+  const previous = useRef(new Set<string>());
+  function tone() {
+    const ac = (ctx.current ??= new AudioContext());
+    void ac.resume();
+    const osc = ac.createOscillator(),
+      gain = ac.createGain();
+    osc.frequency.value = 620;
+    osc.frequency.linearRampToValueAtTime(920, ac.currentTime + 0.13);
+    gain.gain.value = 0.055;
+    gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.34);
+    osc.connect(gain).connect(ac.destination);
+    osc.start();
+    osc.stop(ac.currentTime + 0.36);
+  }
+  const input = useRef<HTMLInputElement>(null);
+  const clock = at || time;
+  const all = useMemo(
+    () =>
+      Object.values(frames)
+        .flatMap((f) => f.records)
+        .sort((a, b) => b.rank - a.rank || b.observed - a.observed),
+    [frames],
+  );
+  const times = useMemo(
+    () =>
+      mode === "demo"
+        ? [
+            ...new Set(
+              all.filter((r) => r.source === "USGS").map((r) => r.observed),
+            ),
+          ].sort((a, b) => a - b)
+        : stored,
+    [all, stored, mode],
+  );
+  const rows = useMemo(
+    () => (at && mode === "demo" ? all.filter((r) => r.observed <= at) : all),
+    [at, mode, all],
+  );
+  const visible = useMemo(
+    () => rows.filter((r) => !hidden.includes(r.source)),
+    [rows, hidden],
+  );
+  const warnings = useMemo(() => alerts(rows, area), [rows, area]);
+  const cells = useMemo(() => (heat ? density(visible) : []), [heat, visible]);
+  useEffect(() => {
+    const current = warnings
+      .filter((r) => frames[r.source]?.status === "LIVE")
+      .map((r) => key(r) + r.observed);
+    if (
+      mode === "live" &&
+      !at &&
+      sound &&
+      current.some((id) => !previous.current.has(id))
+    )
+      tone();
+    previous.current = new Set(warnings.map((r) => key(r) + r.observed));
+  }, [warnings, frames, sound, mode, at]);
+  const step = Math.floor(clock / 15) * 15;
+  const dots = useMemo(
+    () =>
+      visible.flatMap<Dot>((r) => {
+        if (r.source === "satellite.js" || r.source === "CelesTrak") {
+          const p = orbit(
+            r.data,
+            r.source === "satellite.js" ? r.observed : step,
+          );
+          if (p)
+            return [
+              {
+                ...p,
+                path:
+                  selected === key(r) || r.source === "satellite.js"
+                    ? p.path
+                    : undefined,
+                id: key(r),
+                source: r.source,
+                size: 9,
+              },
+            ];
+        }
+        return r.lon != null && r.lat != null
+          ? [
+              {
+                id: key(r),
+                source: r.source,
+                lat: r.lat,
+                lon: r.lon,
+                size: 5 + r.rank / 15,
+                path: r.data.trail as Pos[] | undefined,
+                alt: (r.data.trail as Pos[] | undefined)?.at(-1)?.alt,
+              },
+            ]
+          : [];
+      }),
+    [visible, selected, step],
+  );
+  const active = rows.find((r) => key(r) === selected);
+  function choose(id: string) {
+    select(id);
+    open("");
+    hide((prev) => prev.filter((s) => s !== id.split(":")[0]));
+    const d = dots.find((p) => p.id === id);
+    if (!d) {
+      const found = rows.find((r) => key(r) === id);
+      if (found?.lat != null && found.lon != null)
+        fly({ lat: found.lat, lon: found.lon });
+    }
+    if (d)
+      fly({ lon: d.lon, lat: d.lat, alt: Math.max(2100000, (d.alt || 0) * 2) });
+  }
+  useEffect(() => {
+    const timer = setInterval(() => tick(now()), 1000);
+    function press(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        open("Search");
+        search("");
+      }
+      if (e.key === "Escape") {
+        open("");
+        select("");
+      }
+    }
+    window.addEventListener("keydown", press);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("keydown", press);
+    };
+  }, []);
+  useEffect(() => {
+    if (tab === "Search") input.current?.focus();
+  }, [tab]);
+  const contains = (s: string) =>
+    s.toLowerCase().includes(query.trim().toLowerCase());
+  const tools = [
+    "Sources",
+    "Briefing",
+    "Reverse image",
+    "Username",
+    "Cyber desk",
+    "Link graph",
+    "Geofence",
+    "Alerts",
+  ];
+  const card = (r: Item) => (
+    <button
+      key={key(r)}
+      className={"event " + (key(r) === selected ? "on" : "")}
+      onClick={() => choose(key(r))}
+    >
+      <span style={{ color: palette[r.source] }}>
+        {r.source} <small>{frames[r.source]?.status}</small>
+      </span>
+      <b>{r.title}</b>
+      <time>{when(r.observed)}</time>
+    </button>
+  );
+  return (
+    <div className={motion ? "app fx" : "app"}>
+      {motion && (
+        <div className="boot">
+          <ScanEye size={46} /> GOD’S EYE / INITIALIZING
+        </div>
+      )}
+      <header>
+        <div className="brand">
+          <ScanEye size={31} />
+          GOD’S EYE
+        </div>
+        <button
+          className="command"
+          onClick={() => {
+            open("Search");
+            search("");
+          }}
+        >
+          <Search size={15} />
+          Search <kbd>Ctrl K</kbd>
+        </button>
+        <div className="push"></div>
+        <span className="clock">{when(time)}</span>
+        <button
+          onClick={() => {
+            effects(!motion);
+            localStorage.fx = motion ? "off" : "on";
+          }}
+        >
+          FX {motion ? "ON" : "OFF"}
+        </button>
+        <button
+          aria-label={sound ? "Mute" : "Enable sound"}
+          onClick={() => {
+            if (!sound) tone();
+            audio(!sound);
+          }}
+        >
+          {sound ? <Volume2 /> : <VolumeX />}
+        </button>
+        <button
+          className="mode"
+          onClick={() => {
+            changeMode(mode === "demo" ? "live" : "demo");
+            rewind(undefined);
+            select("");
+            open("");
+            hide([]);
+          }}
+        >
+          {mode === "demo" ? "DEMO → Connect" : "LIVE MODE → Demo"}
+        </button>
+      </header>
+      <main>
+        <aside>
+          <h2>
+            <Radio />
+            Data layers
+          </h2>
+          {Object.values(frames)
+            .sort((a, b) => a.source.localeCompare(b.source))
+            .map((f) => (
+              <button
+                key={f.source}
+                className={"layer " + (hidden.includes(f.source) ? "dim" : "")}
+                aria-pressed={!hidden.includes(f.source)}
+                onClick={() =>
+                  hide(
+                    hidden.includes(f.source)
+                      ? hidden.filter((s) => s !== f.source)
+                      : [...hidden, f.source],
+                  )
+                }
+              >
+                <i style={{ background: palette[f.source] }} />
+                {f.source}
+                <span className="push" />
+                <small>{f.status}</small>
+                {f.records.length}
+              </button>
+            ))}
+          {failure && <p role="alert">Service unavailable</p>}
+          <h2>
+            <Activity />
+            Analysis
+          </h2>
+          {tools.map((t) => (
+            <button
+              key={t}
+              className="tool"
+              onClick={() => {
+                setRoot("");
+                open(t);
+              }}
+            >
+              {t}
+              {t === "Alerts" ? " · " + warnings.length : ""}
+              <span>↗</span>
+            </button>
+          ))}
+          <button
+            className="tool"
+            aria-pressed={heat}
+            onClick={() => heatmap(!heat)}
+          >
+            Ship density {heat ? "ON" : "OFF"}
+          </button>
+        </aside>
+        <section className="stage">
+          <Globe
+            cells={cells}
+            fence={area}
+            dots={dots}
+            selected={selected}
+            motion={motion}
+            clock={clock}
+            focus={focus}
+            onPick={choose}
+          />
+          <div className="tag">
+            <Globe2 size={16} />
+            {at
+              ? mode === "demo"
+                ? "DEMO REPLAY"
+                : "REPLAY"
+              : mode === "demo"
+                ? "ARCHIVE / DEMO"
+                : "CONNECTED SOURCES"}{" "}
+            · {dots.length} MAPPED
+          </div>
+          <button
+            className="home"
+            aria-label="Reset view"
+            onClick={() => fly({ lat: 21, lon: -110, alt: 15200000 })}
+          >
+            <Focus />
+          </button>
+          <div className="radar" />
+          {(heat || warnings.length > 0) && (
+            <div className="alertbar">
+              {warnings.length > 0 && (
+                <button onClick={() => open("Alerts")}>
+                  {warnings.length} alert matches · {at ? "Replay" : mode}
+                </button>
+              )}
+              {heat && (
+                <span>
+                  Ship positions / 0.2° cell · {cells.length} occupied
+                </span>
+              )}
+            </div>
+          )}
+          {active && (
+            <div className="detail">
+              <button className="close" onClick={() => select("")}>
+                <X />
+              </button>
+              <label>
+                {active.source} / {frames[active.source].status}
+              </label>
+              <h3>{active.title}</h3>
+              {active.detail}
+              <p>
+                Observed {when(active.observed)}
+                <br />
+                Fetched {when(active.fetched)}
+              </p>
+              {active.lat != null && (
+                <p>
+                  {active.lat}, {active.lon}
+                </p>
+              )}
+              {(active.source === "satellite.js" ||
+                active.source === "CelesTrak") && (
+                <Passes item={active} clock={clock} />
+              )}
+              <a href={active.url} target="_blank" rel="noreferrer">
+                Open source ↗
+              </a>
+            </div>
+          )}
+        </section>
+        <aside className="stream">
+          <h2>
+            <Orbit />
+            Event stream · {visible.length}
+          </h2>
+          {visible.map(card)}
+          {!visible.length && (
+            <p>No visible records. Check sources or enable a layer.</p>
+          )}
+        </aside>
+      </main>
+      <footer>
+        {!!frames.Windy?.records.length && (
+          <span>
+            Webcams provided by{" "}
+            <a href="https://www.windy.com/" target="_blank" rel="noreferrer">
+              windy.com
+            </a>{" "}
+            ·{" "}
+            <a
+              href="https://www.windy.com/webcams/add"
+              target="_blank"
+              rel="noreferrer"
+            >
+              add a webcam
+            </a>
+          </span>
+        )}
+        <b>{at ? when(at) : mode === "demo" ? "DEMO SNAPSHOT" : "LATEST"}</b>
+        <input
+          aria-label="Replay captured frames"
+          type="range"
+          min={0}
+          max={times.length}
+          value={at ? times.indexOf(at) : times.length}
+          disabled={!times.length}
+          onChange={(e) => {
+            rewind(times[+e.target.value]);
+            select("");
+          }}
+        />
+        <button onClick={() => rewind(undefined)}>Latest</button>
+        <span>{times.length} frames</span>
+      </footer>
+      {tab && (
+        <div className="veil" onClick={() => open("")}>
+          <section
+            className="modal"
+            role="dialog"
+            aria-label={tab}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button className="close" onClick={() => open("")}>
+              <X />
+            </button>
+            <h2>{tab}</h2>
+            {tab === "Search" && (
+              <>
+                <input
+                  ref={input}
+                  placeholder="Place, call sign, satellite, domain or record ID"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
+                {inventory
+                  .filter((e) => contains(e.domain + " " + e.value))
+                  .slice(0, 15)
+                  .map((e, i) => (
+                    <button
+                      className="tool"
+                      key={i}
+                      onClick={() => {
+                        setRoot(e.domain);
+                        open("Link graph");
+                      }}
+                    >
+                      {e.domain} · {e.value}
+                    </button>
+                  ))}
+                <CitySearch
+                  query={query}
+                  go={(p) => {
+                    fly({ ...p, alt: 650000 });
+                    open("");
+                    select("");
+                  }}
+                />
+                {!query &&
+                  Object.entries(places)
+                    .filter(([n]) => contains(n))
+                    .map(([n, p]) => (
+                      <button
+                        className="tool"
+                        key={n}
+                        onClick={() => {
+                          fly({ ...p });
+                          open("");
+                          select("");
+                        }}
+                      >
+                        {n} ↗
+                      </button>
+                    ))}
+                {rows
+                  .filter((r) =>
+                    contains(
+                      [r.title, r.source, r.id, r.url, r.detail].join(" "),
+                    ),
+                  )
+                  .slice(0, 60)
+                  .map(card)}
+              </>
+            )}
+            {tab === "Username" && <Handles />}
+            {tab === "Reverse image" && <Images />}
+            {tab === "Sources" &&
+              Object.values(frames)
+                .sort((a, b) => a.source.localeCompare(b.source))
+                .map((f) => (
+                  <p key={f.source}>
+                    <b>
+                      {f.source} / {f.status}
+                    </b>{" "}
+                    · {f.records.length} records · {f.ttl}s minimum interval
+                    <br />
+                    {f.fetched ? when(f.fetched) : ""} {f.error}
+                  </p>
+                ))}
+            {tab === "Briefing" && (
+              <Brief
+                rows={visible}
+                frames={frames}
+                clock={
+                  at ||
+                  (mode === "demo"
+                    ? Math.max(1, ...rows.map((r) => r.fetched))
+                    : clock)
+                }
+              />
+            )}
+            {tab === "Geofence" && (
+              <FenceEditor
+                value={area}
+                save={(f) => {
+                  fence(f);
+                  open("");
+                  if (f) fly({ ...f, alt: Math.max(400000, f.radius * 4000) });
+                }}
+              />
+            )}
+            {tab === "Alerts" && (
+              <>
+                <p>
+                  Current area matches and reported emergency squawks. No
+                  emergency confirmation. Never use for safety decisions.
+                </p>
+                {warnings.length ? (
+                  warnings.map(card)
+                ) : (
+                  <p>No matches in the loaded records.</p>
+                )}
+              </>
+            )}
+            {tab === "Cyber desk" && (
+              <>
+                <p>
+                  Latest CISA Known Exploited Vulnerabilities catalog additions.
+                  Use the source link for remediation guidance.
+                </p>
+                <button onClick={() => open("Link graph")}>
+                  Review local inventory
+                </button>
+                {rows.filter((r) => r.source === "KEV").map(card)}
+              </>
+            )}
+            {tab === "Link graph" && (
+              <Graph
+                initial={root}
+                items={rows}
+                inventory={inventory}
+                store={store}
+              />
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
