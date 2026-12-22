@@ -113,6 +113,29 @@ def exercise(page, origin, downloads):
     assert report["case"]["title"] == "Field report" and report["case"]["status"] == "paused"
     assert len(report["evidence"]) == 4
     assert json.loads(next(downloads.glob("dns-*.json")).read_bytes())["domain"] == "example.org"
+    page.fill("[aria-label='Filter evidence']", "Observation")
+    page.see("Showing 1 of 4 evidence records")
+    page.see("Archived statement")
+    page.fill("[aria-label='Filter evidence']", "")
+    page.see("Showing 4 of 4 evidence records")
+    page.click("Download research brief (TXT)")
+    for _ in range(60):
+        briefs = list(downloads.glob("eye-brief-*.txt"))
+        if briefs:
+            break
+        time.sleep(.1)
+    assert briefs, "Research brief was not downloaded"
+    brief = briefs[0].read_text(encoding="utf-8")
+    assert "Field report" in brief and "EVIDENCE CHRONOLOGY" in brief
+    assert "A recorded hash is not a completed integrity check" in brief
+    page.evaluate("document.querySelector('nav a[href=\"/search\"]').click()")
+    page.see("Workspace search")
+    page.fill("#workspace-query", "Archived statement")
+    page.click("Search workspace")
+    page.see("Observation")
+    page.click("Open evidence →")
+    page.see("Field report")
+    page.see("Archived statement")
     page.evaluate("document.querySelector('nav a[href=\"/cases\"]').click()")
     page.fill("[placeholder='Case title']", "Second case")
     page.click("Create case")
@@ -161,7 +184,12 @@ def run(folder):
             def launch(args, cwd=None):
                 processes.append(subprocess.Popen(args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=log))
             launch([shutil.which("node"), "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "13852"], "frontend")
-            launch([browser, "--headless", "--no-proxy-server", "--disable-background-networking", "--disable-extensions", "--disable-breakpad", "--disable-crash-reporter", "--disable-crashpad-for-testing", "--disable-features=Crashpad", "--disable-gpu", "--no-first-run", "--remote-debugging-port=19267", "--user-data-dir=" + str(folder / "browser"), "about:blank"])
+            launch([
+                browser, "--headless", "--no-first-run", "--no-proxy-server",
+                *(["--disable-crashpad-for-testing"] if os.name == "nt" else []),
+                "--remote-debugging-port=19267",
+                "--user-data-dir=" + str(folder / "browser"), "about:blank",
+            ])
             for _ in range(80):
                 if any(process.poll() is not None for process in processes):
                     raise RuntimeError("Browser or frontend exited before the test started")
@@ -175,7 +203,7 @@ def run(folder):
                 raise RuntimeError("Browser or production server did not start")
             with connect(target["webSocketDebuggerUrl"], proxy=None) as ws:
                 exercise(Page(ws), origin, downloads)
-            print("Browser workflow passed: dashboard, navigation, case edits, filters, notes, capture, DNS, verification, artifact and report downloads.")
+            print("Browser workflow passed: dashboard, navigation, case edits, filters, notes, capture, DNS, verification, workspace search, evidence link, artifact and report downloads.")
         except Exception:
             log.flush()
             print((folder / "process.log").read_text(errors="replace")[-2000:])

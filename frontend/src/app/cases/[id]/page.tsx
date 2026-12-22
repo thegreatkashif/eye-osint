@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import EvidenceForm from "@/components/EvidenceForm";
 import StatusBadge from "@/components/StatusBadge";
+import { buildBrief, evidenceSummary, filterEvidence, type EvidenceOrder } from "@/lib/evidence-view";
 import {
   api,
   errorMessage,
@@ -28,6 +29,9 @@ export default function CaseDetail() {
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState("");
 
+  const [evidenceQuery, setEvidenceQuery] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("all");
+  const [order, setOrder] = useState<EvidenceOrder>("newest");
   const [checks, setChecks] = useState<Record<number, VerifyResult | string>>({});
 
   const load = useCallback(async () => {
@@ -54,6 +58,12 @@ export default function CaseDetail() {
     }
     void load();
   }, [caseId, load]);
+
+  useEffect(() => {
+    if (loading || !evidence.length) return;
+    const anchor = window.location.hash.slice(1);
+    if (/^evidence-\d+$/.test(anchor)) document.getElementById(anchor)?.scrollIntoView({ block: "center" });
+  }, [loading, evidence]);
 
   async function changeStatus(status: CaseStatus) {
     if (!item) return;
@@ -125,14 +135,27 @@ export default function CaseDetail() {
     }
   }
 
-  function exportReport() {
-    const report = { exported_at: new Date().toISOString(), case: item, evidence };
-    const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+  const sourceTypes = [...new Set(evidence.map(entry => entry.source_type))].sort();
+  const visibleEvidence = filterEvidence(evidence, evidenceQuery, sourceFilter, order);
+  const overview = evidenceSummary(evidence);
+
+  function download(content: string, filename: string, type: string) {
+    const blob = new Blob([content], { type });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = "eye-case-" + caseId + ".json";
+    link.download = filename;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  function exportBrief() {
+    if (item) download(buildBrief(item, evidence, new Date().toISOString()),
+      "eye-brief-" + caseId + ".txt", "text/plain;charset=utf-8");
+  }
+
+  function exportReport() {
+    const report = { exported_at: new Date().toISOString(), case: item, evidence };
+    download(JSON.stringify(report, null, 2), "eye-case-" + caseId + ".json", "application/json");
   }
 
   return (
@@ -173,7 +196,9 @@ export default function CaseDetail() {
             <button className="btn" type="submit">Save changes</button>
           </form>
         </details>
-        <div><button className="btn" onClick={exportReport}>Download case report (JSON)</button></div>
+        <div className="row"><button className="btn" onClick={exportReport}>Download case report (JSON)</button>
+          <button className="btn" onClick={exportBrief}>Download research brief (TXT)</button></div>
+        <p className="fine">Exports contain your saved research. Check for sensitive information before sharing.</p>
         {error && <p className="error">{error}</p>}
       </header>
 
@@ -206,14 +231,32 @@ export default function CaseDetail() {
           <h2>Evidence ({evidence.length})</h2>
         </div>
 
+        <div className="evidence-overview">
+          <span className="pill">{overview.total} records</span><span className="pill">{overview.sources} source categories</span>
+          <span className="pill">{overview.artifacts} saved artifacts</span><span className="pill">{overview.hashes} with hash metadata</span>
+        </div>
+        <p className="fine">Hash metadata is not a completed integrity check. Review dates and original sources before drawing conclusions.</p>
+        <div className="row">
+          <input className="input grow" aria-label="Filter evidence" placeholder="Filter saved evidence"
+            value={evidenceQuery} onChange={event => setEvidenceQuery(event.target.value)} />
+          <select className="input" aria-label="Evidence source type" value={sourceFilter} onChange={event => setSourceFilter(event.target.value)}>
+            <option value="all">All sources</option>{sourceTypes.map(source => <option key={source} value={source}>{source}</option>)}
+          </select>
+          <select className="input" aria-label="Evidence chronology" value={order} onChange={event => setOrder(event.target.value as EvidenceOrder)}>
+            <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
+          </select>
+        </div>
+        <p className="small dim" role="status">Showing {visibleEvidence.length} of {evidence.length} evidence records</p>
         {evidence.length === 0 ? (
           <p className="muted">No evidence yet. Run a lookup above.</p>
+        ) : visibleEvidence.length === 0 ? (
+          <p className="muted">No evidence matches the current filters.</p>
         ) : (
           <ul className="evidence-list">
-            {evidence.map((entry) => {
+            {visibleEvidence.map((entry) => {
               const check = checks[entry.id];
               return (
-                <li className="evidence" key={entry.id}>
+                <li className="evidence" id={"evidence-" + entry.id} key={entry.id}>
                   <div className="row between">
                     <strong>{entry.title}</strong>
                     <span className="dim small">

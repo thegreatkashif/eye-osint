@@ -113,3 +113,41 @@ class DomainReconRequest(BaseModel):
     @classmethod
     def domain_must_be_valid(cls, value: str) -> str:
         return normalize_domain(value)
+
+
+class WorkspaceSearchRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=120)
+    scope: Literal["all", "cases", "evidence"] = "all"
+    limit: int = Field(default=20, ge=1, le=50)
+    offset: int = Field(default=0, ge=0, le=10000)
+
+    @field_validator("query")
+    @classmethod
+    def trim_query(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 2:
+            raise ValueError("Search requires at least two characters")
+        return value
+
+
+class CaseSearchHit(BaseModel):
+    id: int
+    title: str
+    status: CaseStatus
+    created_at: datetime
+
+
+class EvidenceSearchHit(BaseModel):
+    id: int
+    case_id: int
+    case_title: str
+    title: str
+    source_type: SourceType
+    collected_at: datetime | None = None
+    created_at: datetime
+
+
+class WorkspaceSearchResult(BaseModel):
+    cases: list[CaseSearchHit]
+    evidence: list[EvidenceSearchHit]
+    has_more: bool

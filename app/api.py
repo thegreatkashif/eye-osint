@@ -6,9 +6,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.capture import CaptureFailed, CaptureRejected, capture_public_url
@@ -24,6 +24,8 @@ from app.schemas import (
     EvidenceCreate,
     EvidenceCaptureRequest,
     EvidenceRead,
+    WorkspaceSearchRequest,
+    WorkspaceSearchResult,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["Investigations"])
@@ -65,6 +67,56 @@ def list_cases(
         .limit(limit)
     )
     return db.scalars(statement).all()
+
+
+@router.post("/workspace/search", response_model=WorkspaceSearchResult, tags=["Workspace"])
+def search_workspace(
+    payload: WorkspaceSearchRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """Search only records already saved in the local workspace.
+
+    The search term is a literal value, not executable SQL or a wildcard expression.
+    A POST body keeps it out of ordinary URL access logs.
+    """
+    response.headers["Cache-Control"] = "no-store"
+    query = payload.query
+    offset = payload.offset
+    limit = payload.limit
+    cases = []
+    evidence = []
+    if payload.scope in ("all", "cases"):
+        statement = (
+            select(Case.id, Case.title, Case.status, Case.created_at)
+            .where(or_(Case.title.icontains(query, autoescape=True),
+                       Case.description.icontains(query, autoescape=True)))
+            .order_by(Case.created_at.desc(), Case.id.desc())
+            .offset(offset)
+            .limit(limit + 1)
+        )
+        cases = db.execute(statement).mappings().all()
+    if payload.scope in ("all", "evidence"):
+        statement = (
+            select(
+                Evidence.id, Evidence.case_id, Case.title.label("case_title"),
+                Evidence.title, Evidence.source_type, Evidence.collected_at,
+                Evidence.created_at,
+            )
+            .join(Case, Case.id == Evidence.case_id)
+            .where(or_(Evidence.title.icontains(query, autoescape=True),
+                       Evidence.summary.icontains(query, autoescape=True),
+                       Evidence.source_url.icontains(query, autoescape=True)))
+            .order_by(Evidence.created_at.desc(), Evidence.id.desc())
+            .offset(offset)
+            .limit(limit + 1)
+        )
+        evidence = db.execute(statement).mappings().all()
+    return {
+        "cases": cases[:limit],
+        "evidence": evidence[:limit],
+        "has_more": len(cases) > limit or len(evidence) > limit,
+    }
 
 
 @router.get("/cases/{case_id}", response_model=CaseRead)

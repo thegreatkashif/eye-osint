@@ -28,6 +28,15 @@ export type Evidence = {
   created_at: string;
 };
 
+export type WorkspaceScope = "all" | "cases" | "evidence";
+export type WorkspaceSearchResult = {
+  cases: Pick<Case, "id" | "title" | "status" | "created_at">[];
+  evidence: (Pick<Evidence, "id" | "case_id" | "title" | "source_type" | "collected_at" | "created_at"> & {
+    case_title: string;
+  })[];
+  has_more: boolean;
+};
+
 export type VerifyResult = {
   evidence_id: number;
   verified: boolean;
@@ -84,6 +93,12 @@ async function listAll<T>(path: string): Promise<T[]> {
 
 export const api = {
   health: () => request<{ status: string }>("/health/live"),
+
+  searchWorkspace: (query: string, scope: WorkspaceScope, limit = 20, offset = 0) =>
+    request<WorkspaceSearchResult>("/api/v1/workspace/search", {
+      method: "POST",
+      body: JSON.stringify({ query, scope, limit, offset }),
+    }),
 
   listCases: () => listAll<Case>("/api/v1/cases"),
 

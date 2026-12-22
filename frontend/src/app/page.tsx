@@ -77,6 +77,15 @@ export default function Dashboard() {
         <p>Start an investigation, or pick up where you left off.</p>
       </header>
 
+      <section className="workspace-banner">
+        <div>
+          <span className="eyebrow">LOCAL RESEARCH WORKSPACE</span>
+          <h2>Find the evidence that matters.</h2>
+          <p className="muted">Search saved cases and evidence together. Review original sources, not inferred identities.</p>
+        </div>
+        <Link className="btn primary" href="/search">Open workspace search →</Link>
+      </section>
+
       <section className="card hero-card">
         <h2>Investigate a domain</h2>
         <p className="muted">

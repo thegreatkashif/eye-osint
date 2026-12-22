@@ -160,3 +160,49 @@ def test_capture_api_download_and_verify(client, tmp_path, monkeypatch):
     artifact.unlink()
     assert client.get(prefix + "/verify").status_code == 404
     assert client.get(prefix + "/artifact").status_code == 404
+
+
+def test_workspace_search_local_case_and_evidence(client):
+    case = client.post("/api/v1/cases", json={
+        "title": "Harbour research", "description": "Synthetic project",
+    }).json()
+    record = client.post(f"/api/v1/cases/{case['id']}/evidence", json={
+        "title": "Public report", "source_type": "manual",
+        "summary": "Harbour findings", "collector": "fixture",
+    }).json()
+    client.post("/api/v1/cases", json={"title": "Unrelated study"})
+    response = client.post("/api/v1/workspace/search", json={"query": " HARBOUR "})
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    result = response.json()
+    assert [row["id"] for row in result["cases"]] == [case["id"]]
+    assert [row["id"] for row in result["evidence"]] == [record["id"]]
+    assert result["evidence"][0]["case_title"] == case["title"]
+    assert "summary" not in result["evidence"][0]
+    assert "collector" not in result["evidence"][0]
+
+
+def test_workspace_search_filters_and_paginates_literal_matches(client):
+    for title in ["Report 100%_final", "Report 100%_draft", "Report 100X final"]:
+        client.post("/api/v1/cases", json={"title": title})
+    args = {"query": "%_", "scope": "cases", "limit": 1}
+    first = client.post("/api/v1/workspace/search", json=args).json()
+    second = client.post("/api/v1/workspace/search", json={**args, "offset": 1}).json()
+    assert first["has_more"] is True
+    assert second["has_more"] is False
+    assert first["cases"][0]["title"] == "Report 100%_draft"
+    assert second["cases"][0]["title"] == "Report 100%_final"
+    assert first["evidence"] == second["evidence"] == []
+    empty = client.post("/api/v1/workspace/search", json={
+        "query": "Report", "scope": "evidence",
+    }).json()
+    assert empty == {"cases": [], "evidence": [], "has_more": False}
+
+
+@pytest.mark.parametrize("payload", [
+    {"query": "  "}, {"query": "a"}, {"query": "x" * 121},
+    {"query": "test", "limit": 51}, {"query": "test", "offset": -1},
+    {"query": "test", "scope": "web"},
+])
+def test_workspace_search_validates_bounded_inputs(client, payload):
+    assert client.post("/api/v1/workspace/search", json=payload).status_code == 422
