@@ -86,7 +86,29 @@ def exercise(page, origin, downloads):
     page.wait("!!document.querySelector('a[href=\"https://www.instagram.com/nasa/\"]')")
     page.click("Photo")
     page.see("Choose an image")
+    page.evaluate("""(() => {
+        const input = document.querySelector('input[type=file]');
+        const transfer = new DataTransfer();
+        const pixel = document.createElement('canvas');
+        pixel.width = pixel.height = 2;
+        pixel.toBlob(blob => {
+          transfer.items.add(new File([blob], 'sample.png', {type:'image/png'}));
+          input.files = transfer.files;
+          input.dispatchEvent(new Event('change', {bubbles:true}));
+        });
+    })()""")
+    page.see("2 × 2 px")
+    page.click("Search workspace for this digest")
+    page.see("No matching evidence.")
     page.click("Public sources")
+    page.click("Ada Lovelace")
+    page.click("Search ↗")
+    page.see("Synthetic catalog entry")
+    page.click("+ Save")
+    page.click("Case #1 →")
+    page.see("Unverified reference")
+    page.evaluate("document.querySelector('nav a[href=\"/\"]').click()")
+    page.see("Explore public sources")
     page.fill("[aria-label='Domain name']", "example.org")
     page.click("Start investigation")
     page.see("DNS records: example.org")
@@ -181,9 +203,14 @@ def run(folder):
             return None
     def source(*args):
         return 200, None, "text/plain", Source(b"Sample public statement")
+    async def catalog(client, name, endpoint, lang):
+        hit = {"title": "Synthetic catalog entry", "summary": "Sample",
+               "url": "https://example.org/record"}
+        return dict(name=name, available=True, hits=[hit] if name == "Wikipedia" else [])
+
     server = uvicorn.Server(uvicorn.Config(app, log_level="error"))
     processes = []
-    with patch("app.main.engine", engine), socket.socket() as listener, patch("app.capture._request_once", source), (folder / "process.log").open("w") as log:
+    with patch("app.discovery.lookup", catalog), patch("app.main.engine", engine), socket.socket() as listener, patch("app.capture._request_once", source), (folder / "process.log").open("w") as log:
         if os.name == "posix":
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         listener.bind(("127.0.0.1", api_port))

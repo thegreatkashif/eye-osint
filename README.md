@@ -1,18 +1,39 @@
-# 👁️ EYE OSINT Platform
+# EYE · Public-source research workspace
 
-**Open Intelligence & Geospatial Analysis Platform**
+[![EYE CI](https://github.com/thegreatkashif/eye-osint/actions/workflows/ci.yml/badge.svg)](https://github.com/thegreatkashif/eye-osint/actions/workflows/ci.yml)
 
-Developed by **[thegreatkashif](https://github.com/thegreatkashif)**.
+**Version 0.5.0** · Built by [thegreatkashif](https://github.com/thegreatkashif)
 
-EYE is an open-source, self-hosted investigation platform designed to organize cases, preserve evidence metadata, and provide a foundation for responsible Open-Source Intelligence (OSINT) and geospatial analysis.
+Search four public catalogs, compare original records, and save selected references to a case. Export a chronological brief with source links and check the integrity of stored artifacts.
 
-**v0.4.0 — Private deployment** adds local workspace search, evidence chronology and shareable research briefs. EYE is a self-hosted tool for lawful research into public websites, organizations, and authorized source material. It does not identify people from faces, track individuals, scrape social profiles, or search private information. Run it on localhost or a restricted private VPN interface. For authenticated HTTPS operation, follow the [private production deployment and recovery guide](docs/private-production.md). It is not a public multi-user service.
+![EYE showing four catalogs and public records for Ada Lovelace](docs/discovery.png)
 
-<p align="center">
-  <strong>Investigate. Correlate. Preserve. Analyze.</strong>
-</p>
+## Try it in a minute
 
----
+1. Choose **Ada Lovelace** and select **Search**. Each catalog appears as it responds. The interactive desktop globe fills in a country name for a new search.
+2. Compare the descriptions of the mathematician and the GPU architecture. A shared name alone cannot establish identity. Open a source to review it.
+3. Select **+ Save** to create a case or choose an existing destination. Open the case to review the reference and download a TXT brief or JSON report. Saving a reference records the excerpt, link, query and time. It does not archive the linked page.
+
+| Tool | Coverage and data flow |
+| --- | --- |
+| Public sources | Queries go to Wikipedia, Wikidata, Crossref and Open Library. Ten language options apply to Wikimedia. Each catalog returns up to six records. A timeout is shown as unavailable. |
+| Instagram | Formats a username into an unverified profile link locally. Opening the link contacts Instagram. No scraping or ownership inference. |
+| Photo | Reads dimensions, camera model when present, and SHA-256 locally. Only an optional workspace search sends the digest to your EYE server. No face matching or image upload. |
+| Workspace search | Searches saved cases, notes, URLs and digests in your database. No external search calls. |
+
+## Linux quick start
+
+Install Node.js 22.23+ with npm, uv, flock and PostgreSQL server tools on your PATH. Run as an ordinary user.
+
+```sh
+git clone https://github.com/thegreatkashif/eye-osint.git
+cd eye-osint
+bash run-local.sh
+```
+
+Open [EYE](http://127.0.0.1:3000). Stop with Ctrl+C. The first launch installs dependencies and migrates a separate PostgreSQL cluster. The launch script uses a private Unix socket, loopback ports 3000 and 8000, and its own database and evidence paths. It stores data under `~/.local/share/eye-osint` and builds under `~/.cache/eye-osint` unless XDG paths are set. Existing installations remain separate.
+
+Use local mode on a trusted single-user machine. It has no login. For authenticated HTTPS on a restricted network, follow the [private deployment and recovery guide](docs/private-production.md). Keep sensitive queries out of public catalogs.
 
 ## Table of Contents
 
@@ -63,7 +84,7 @@ These are development goals, not claims that every planned module is already ope
 - Review recorded source categories, artifacts and SHA-256 metadata separately from live verification results.
 - Export a chronological research brief as plain text or the existing complete JSON metadata report.
 
-Search queries are literal case-insensitive matches over the local database. They are not internet search, identity matching, or an assertion that a source is correct. Query terms are in a POST body rather than a URL. Search results are limited to the fields needed for navigation.
+Workspace search queries are literal case-insensitive matches over the local database. They are not internet search, identity matching, or an assertion that a source is correct. Query terms are in a POST body rather than a URL. Search results are limited to the fields needed for navigation.
 
 ### Integrity utilities
 - Calculate SHA-256 hashes from exact byte sequences.
@@ -341,6 +362,7 @@ The current API is versioned under `/api/v1`.
 | `POST` | `/api/v1/cases/{case_id}/recon/domain` | Save public DNS records |
 | `GET` | `/api/v1/evidence/{evidence_id}/artifact` | Download artifact bytes |
 | `GET` | `/api/v1/evidence/{evidence_id}/verify` | Recalculate and compare the digest |
+| `POST` | `/api/v1/discover` | Search public catalogs with query, optional language and source |
 | `POST` | `/api/v1/workspace/search` | Search stored case and evidence metadata |
 
 Both list endpoints accept `limit` (1–100) and `offset`.
@@ -385,7 +407,7 @@ Supported source types currently include `manual`, `url`, `public_record`, `api`
 
 ## Demonstrate the research workflow
 
-Use fictional or publicly licensed project data, not actual people's records. Open a synthetic case, attach a note with a known source, then use **Search** to find a keyword in the note and open the evidence. Filter the case's evidence by type, switch the chronology to oldest first, verify a saved artifact if present, and download the plain-text research brief. The brief distinguishes recorded hash metadata from integrity checks; it does not validate claims or identify subjects.
+Use fictional or publicly licensed project data, not actual people's records. Open a synthetic case, attach a note with a known source, then use **Workspace search** to find a keyword in the note and open the evidence. Filter the case's evidence by type, switch the chronology to oldest first, verify a saved artifact if present, and download the plain-text research brief. The brief distinguishes recorded hash metadata from integrity checks; it does not validate claims or identify subjects.
 
 Example local API request (with the API running):
 
@@ -509,6 +531,10 @@ Contributions, bug reports, and practical suggestions are welcome.
 5. Submit a pull request describing the change and its security implications.
 
 Keep changes modular, document configuration requirements, and never include real investigation data or secrets in test fixtures.
+
+## Map attribution
+
+Country boundaries use Natural Earth data distributed with the world-atlas package. The globe is a query selector and displays no live locations.
 
 ## License
 
