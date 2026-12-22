@@ -1,0 +1,30 @@
+{
+  "name": "eye-operations",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.mjs",
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite",
+    "prebuild": "node assets.mjs",
+    "predev": "node assets.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "cesium": "^1.148.1",
+    "lucide-react": "^1.95.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "satellite.js": "^7.2.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

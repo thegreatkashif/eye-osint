@@ -1,0 +1,53 @@
+import {useEffect,useRef,useState} from "react"
+import {type Pos,palette} from "./types"
+declare const Cesium:typeof import("cesium")
+export type Dot=Pos & {id:string;source:string;size:number;path?:Pos[]}
+type Props={dots:Dot[];focus?:Pos;onPick:(id:string)=>void;clock:number;motion:boolean;fence?:Pos & {radius:number};selected?:string}
+export function Globe({dots,focus,onPick,clock,motion,fence,selected}:Props){
+const host=useRef<HTMLDivElement>(null),ref=useRef<import("cesium").Viewer|null>(null)
+const pick=useRef(onPick);pick.current=onPick
+const [error,setError]=useState(false)
+useEffect(()=>{
+ try{
+ const C=Cesium
+ const v=new C.Viewer(host.current!,{animation:false,timeline:false,homeButton:false,sceneModePicker:false,baseLayerPicker:false,geocoder:false,infoBox:false,selectionIndicator:false,fullscreenButton:false,navigationHelpButton:false,baseLayer:false,requestRenderMode:true,maximumRenderTimeChange:Infinity,scene3DOnly:true,msaaSamples:1})
+ ref.current=v
+ v.scene.globe.enableLighting=true
+ v.scene.globe.baseColor=C.Color.fromCssColorString("#0e2935")
+ v.scene.globe.atmosphereBrightnessShift=-.12
+ v.scene.screenSpaceCameraController.minimumZoomDistance=3000
+ v.camera.setView({destination:C.Cartesian3.fromDegrees(-110,21,15200000)})
+ v.targetFrameRate=30
+ C.TileMapServiceImageryProvider.fromUrl("/cesium/Assets/Textures/NaturalEarthII/").then(provider=>{
+ if(v.isDestroyed())return
+ const layer=v.imageryLayers.addImageryProvider(provider)
+ layer.brightness=.77;layer.saturation=.56;layer.contrast=1.18;v.scene.requestRender()
+ }).catch(()=>setError(true))
+ v.screenSpaceEventHandler.setInputAction((e:import("cesium").ScreenSpaceEventHandler.PositionedEvent)=>{
+ const target=v.scene.pick(e.position)?.id
+ if(typeof target?.id==="string")pick.current(target.id)
+ },C.ScreenSpaceEventType.LEFT_CLICK)
+ v.scene.renderError.addEventListener(()=>setError(true))
+ return ()=>{ref.current=null;v.destroy()}
+ }catch{setError(true)}
+},[])
+useEffect(()=>{const v=ref.current;if(!v)return;v.clock.currentTime=Cesium.JulianDate.fromDate(new Date(clock*1000));v.scene.requestRender()},[clock])
+useEffect(()=>{const v=ref.current;if(!v||!focus)return
+v.camera.flyTo({destination:Cesium.Cartesian3.fromDegrees(focus.lon,focus.lat,focus.alt??2200000),duration:motion?1.35:0})},[focus,motion])
+useEffect(()=>{
+const v=ref.current;if(!v)return
+const C=Cesium
+const point=(p:Pos)=>C.Cartesian3.fromDegrees(p.lon,p.lat,p.alt||0)
+v.entities.removeAll()
+const seen=new Set<string>()
+for(const d of dots){
+ if(seen.has(d.id))continue;seen.add(d.id)
+ const color=C.Color.fromCssColorString(palette[d.source]||"#5efaff")
+ v.entities.add({id:d.id,position:point(d),point:{color,pixelSize:d.size+(selected===d.id?6:0),outlineColor:selected===d.id?C.Color.WHITE:color.withAlpha(.3),outlineWidth:3}})
+ if(d.path && d.path.length>1)v.entities.add({polyline:{positions:d.path.map(point),width:3,material:new C.PolylineGlowMaterialProperty({color,glowPower:.3})}})
+}
+if(fence)v.entities.add({position:point(fence),ellipse:{semiMinorAxis:fence.radius*1000,semiMajorAxis:fence.radius*1000,material:C.Color.CYAN.withAlpha(.14),outline:true,outlineColor:C.Color.CYAN,height:1000}})
+v.scene.requestRender()
+},[dots,selected,fence])
+return <><div className="globe" ref={host}/>{error&&<p className="notice">3D view unavailable. Enable WebGL 2 and reload. The event list remains available.</p>}</>
+}
