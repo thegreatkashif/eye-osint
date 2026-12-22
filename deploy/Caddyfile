@@ -1,0 +1,34 @@
+{
+    auto_https disable_redirects
+}
+https://{$EYE_DOMAIN} {
+    tls internal
+    encode zstd gzip
+    header {
+        >Cache-Control "no-store"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "no-referrer"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        -Server
+    }
+    basic_auth {
+        {$EYE_USERNAME} {$EYE_PASSWORD_HASH}
+    }
+    @backend path /api/* /health/*
+    handle @backend {
+        request_body {
+            max_size 1MB
+        }
+        reverse_proxy api:8000 {
+            header_up -Authorization
+            header_up X-Eye-Gateway-Token {$EYE_GATEWAY_TOKEN}
+        }
+    }
+    handle {
+        reverse_proxy frontend:3000 {
+            header_up -Authorization
+            header_up -X-Eye-Gateway-Token
+        }
+    }
+}

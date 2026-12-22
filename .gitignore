@@ -15,3 +15,5 @@ evidence/
 # Locally captured EYE evidence artifacts
 var/evidence/
 
+
+!.env.production.example

@@ -1,0 +1,85 @@
+# Private single-operator installation. Do not combine with the development compose file.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: eye
+      POSTGRES_USER: eye
+      POSTGRES_PASSWORD: ${EYE_DB_PASSWORD:?Generate a URL-safe database password}
+    volumes:
+      - eye_private_db:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eye -d eye"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      EYE_ENV: production
+      EYE_PUBLIC_ORIGIN: ${EYE_PUBLIC_ORIGIN:?Set the exact HTTPS browser origin}
+      EYE_GATEWAY_TOKEN: ${EYE_GATEWAY_TOKEN:?Generate a private gateway token}
+      DATABASE_URL: postgresql+psycopg://eye:${EYE_DB_PASSWORD:?Generate a URL-safe database password}@db:5432/eye
+      EYE_ARTIFACT_DIR: /app/var/evidence
+    volumes:
+      - eye_private_artifacts:/app/var/evidence
+    networks: [data, app, egress]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os,urllib.request; request=urllib.request.Request('http://127.0.0.1:8000/health/ready',headers={'X-Eye-Gateway-Token':os.environ['EYE_GATEWAY_TOKEN']}); urllib.request.urlopen(request,timeout=3).close()"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    networks: [app]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  gateway:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    environment:
+      EYE_DOMAIN: ${EYE_DOMAIN:?Set a private hostname or localhost}
+      EYE_USERNAME: ${EYE_USERNAME:?Set an operator login name}
+      EYE_PASSWORD_HASH: ${EYE_PASSWORD_HASH:?Set a bcrypt password hash}
+      EYE_GATEWAY_TOKEN: ${EYE_GATEWAY_TOKEN:?Generate a private gateway token}
+    ports:
+      - "${EYE_BIND_ADDRESS:-127.0.0.1}:${EYE_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - eye_private_caddy_data:/data
+      - eye_private_caddy_config:/config
+    networks: [app, egress]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      api:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+networks:
+  data:
+    internal: true
+  app:
+    internal: true
+  egress: {}
+volumes:
+  eye_private_db:
+  eye_private_artifacts:
+  eye_private_caddy_data:
+  eye_private_caddy_config:

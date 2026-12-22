@@ -64,3 +64,12 @@ jobs:
         env:
           EYE_TEST_BROWSER: /usr/bin/google-chrome
         run: python -m tests.browser_smoke
+
+  private-production:
+    name: Private deployment smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise private HTTPS stack with synthetic data
+        run: bash tests/production_smoke.sh
