@@ -23,6 +23,7 @@ The project is under active development. Its current focus is building a reliabl
 - [Project Structure](#project-structure)
 - [Getting Started on Windows](#getting-started-on-windows)
 - [Database Configuration](#database-configuration)
+- [Developing on Fedora or another Linux desktop](#developing-on-fedora-or-another-linux-desktop)
 - [Running EYE](#running-eye)
 - [API Reference](#api-reference)
 - [Testing](#testing)
@@ -235,6 +236,52 @@ To inspect the current migration revision:
 ```powershell
 python -m alembic current
 ```
+
+## Developing on Fedora or another Linux desktop
+
+The same dependency files work in a POSIX shell; the GitHub Actions workflow uses Python 3.12 and Node.js 24. Use those versions when reproducing CI. Install Git, a compatible Python with venv support, Node.js/npm, and a Chromium-based browser for the browser smoke test. A PostgreSQL server is required for persistent development data, but not for the isolated automated tests below.
+
+From a fresh clone:
+
+```bash
+git clone https://github.com/thegreatkashif/eye-osint.git
+cd eye-osint
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+npm --prefix frontend ci
+```
+
+To run only the tests, continue here without creating a PostgreSQL database:
+
+```bash
+python -m pytest -q
+npm --prefix frontend run lint
+npm --prefix frontend test
+npm --prefix frontend run build
+```
+
+For the browser smoke test, identify your installed Chrome or Chromium executable (for example, with `command -v google-chrome` or `command -v chromium`). Stop any development process occupying loopback ports 8000, 13852 or 19267 before starting the test.
+
+```bash
+export EYE_TEST_BROWSER=/absolute/path/to/chrome-or-chromium
+python -m tests.browser_smoke
+```
+
+Replace the placeholder with the actual executable path. The smoke test starts and stops its own local API, frontend and browser processes, uses a disposable SQLite database and deterministic local source fixtures, and expects the production frontend build from the earlier command.
+
+To run the normal application with persistent data, use a dedicated local PostgreSQL development database and role as described in [Configure PostgreSQL](#5-configure-postgresql). Copy `.env.example` to `.env` if it does not already exist, edit the connection URL privately and run `python -m alembic upgrade head`. In separate terminals:
+
+```bash
+source .venv/bin/activate
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+```bash
+npm --prefix frontend run dev -- --hostname 127.0.0.1
+```
+
+Open http://127.0.0.1:3000. Check `/health/live` and `/health/ready` at port 8000 if the frontend reports the API offline. Never paste a database connection URL containing credentials into a public issue.
 
 ## Running EYE
 
