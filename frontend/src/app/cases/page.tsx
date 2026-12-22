@@ -17,6 +17,7 @@ export default function CasesPage() {
   const [cases, setCases] = useState<Case[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | CaseStatus>("all");
 
   const [title, setTitle] = useState("");
@@ -57,6 +58,8 @@ export default function CasesPage() {
         description: description.trim() || null,
       });
       setCases((previous) => [created, ...previous]);
+      setQuery("");
+      setFilter("all");
       setTitle("");
       setDescription("");
     } catch (err) {
@@ -66,8 +69,11 @@ export default function CasesPage() {
     }
   }
 
-  const visible =
-    filter === "all" ? cases : cases.filter((item) => item.status === filter);
+  const needle = query.trim().toLowerCase();
+  const visible = (
+    filter === "all" ? cases : cases.filter((item) => item.status === filter)
+  ).filter(item => [`#${item.id}`, item.title, item.description]
+    .some(value => value?.toLowerCase().includes(needle)));
 
   return (
     <div className="page">
@@ -96,7 +102,7 @@ export default function CasesPage() {
             disabled={creating}
           />
           <div className="row">
-            <button className="btn primary" type="submit" disabled={creating || !title.trim()}>
+            <button className="btn primary" type="submit" disabled={loading || creating || !title.trim()}>
               {creating ? "Creating…" : "Create case"}
             </button>
             {createError && <span className="error">{createError}</span>}
@@ -105,6 +111,9 @@ export default function CasesPage() {
       </section>
 
       <section className="card">
+        <input className="input search" type="search" id="case-search"
+          aria-label="Search cases" placeholder="Search by case number, title or description"
+          value={query} onChange={event => setQuery(event.target.value)} />
         <div className="tabs" role="tablist">
           {FILTERS.map((name) => (
             <button

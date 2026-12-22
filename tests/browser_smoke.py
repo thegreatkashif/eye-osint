@@ -79,6 +79,14 @@ def exercise(page, origin, downloads):
     page.call("Page.setDownloadBehavior", {"behavior": "allow", "downloadPath": str(downloads)})
     page.call("Page.navigate", {"url": origin})
     page.see("API online")
+    page.click("Instagram")
+    page.fill("[aria-label='Public query']", "@nasa")
+    page.click("Build link")
+    page.see("Unverified link")
+    page.wait("!!document.querySelector('a[href=\"https://www.instagram.com/nasa/\"]')")
+    page.click("Photo")
+    page.see("Choose an image")
+    page.click("Public sources")
     page.fill("[aria-label='Domain name']", "example.org")
     page.click("Start investigation")
     page.see("DNS records: example.org")
@@ -175,7 +183,9 @@ def run(folder):
         return 200, None, "text/plain", Source(b"Sample public statement")
     server = uvicorn.Server(uvicorn.Config(app, log_level="error"))
     processes = []
-    with socket.socket() as listener, patch("app.capture._request_once", source), (folder / "process.log").open("w") as log:
+    with patch("app.main.engine", engine), socket.socket() as listener, patch("app.capture._request_once", source), (folder / "process.log").open("w") as log:
+        if os.name == "posix":
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         listener.bind(("127.0.0.1", api_port))
         listener.listen()
         thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)

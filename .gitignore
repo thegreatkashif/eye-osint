@@ -17,3 +17,5 @@ var/evidence/
 
 
 !.env.production.example
+*.lnk
+*.bundle

@@ -14,7 +14,7 @@ export function filterEvidence(
   const needle = query.trim().toLowerCase();
   return records.filter(entry => {
     if (source !== "all" && entry.source_type !== source) return false;
-    return !needle || [entry.title, entry.summary, entry.source_url]
+    return !needle || [entry.title, entry.summary, entry.source_url, entry.collector, entry.content_sha256]
       .some(value => value?.toLowerCase().includes(needle));
   }).sort((left, right) => {
     const byTime = evidenceTime(left) - evidenceTime(right);

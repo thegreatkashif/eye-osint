@@ -6,9 +6,9 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/eye-api";
 
 const NAV = [
-  { href: "/", label: "Dashboard", icon: "◧" },
+  { href: "/", label: "Discover", icon: "◧" },
   { href: "/cases", label: "Cases", icon: "▤" },
-  { href: "/search", label: "Search", icon: "⌕" },
+  { href: "/search", label: "Workspace search", icon: "⌕" },
   { href: "/about", label: "About", icon: "ⓘ" },
 ];
 

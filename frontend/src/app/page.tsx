@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import StatusBadge from "@/components/StatusBadge";
+import Discover from "@/components/Discover";
 import { api, errorMessage, formatDate, type Case } from "@/lib/eye-api";
 
 export default function Dashboard() {
@@ -72,19 +73,7 @@ export default function Dashboard() {
 
   return (
     <div className="page">
-      <header className="page-head">
-        <h1>Dashboard</h1>
-        <p>Start an investigation, or pick up where you left off.</p>
-      </header>
-
-      <section className="workspace-banner">
-        <div>
-          <span className="eyebrow">LOCAL RESEARCH WORKSPACE</span>
-          <h2>Find the evidence that matters.</h2>
-          <p className="muted">Search saved cases and evidence together. Review original sources, not inferred identities.</p>
-        </div>
-        <Link className="btn primary" href="/search">Open workspace search →</Link>
-      </section>
+      <Discover cases={cases} onCreate={item => setCases(previous => [item, ...previous])} />
 
       <section className="card hero-card">
         <h2>Investigate a domain</h2>

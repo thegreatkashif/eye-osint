@@ -37,7 +37,7 @@ test("case, capture, note, DNS and verification actions use their API contracts"
   await api.runDomainRecon(1, "example.org");
   await api.verifyEvidence(1);
   assert.deepEqual(calls, [
-    ["/health/live", "GET", undefined],
+    ["/health/ready", "GET", undefined],
     ["/api/v1/cases", "POST", {title: "One"}],
     ["/api/v1/cases/1", "GET", undefined],
     ["/api/v1/cases/1", "PATCH", {status: "paused"}],

@@ -91,8 +91,14 @@ async function listAll<T>(path: string): Promise<T[]> {
   }
 }
 
+export type Hit = {title: string; summary: string; url: string};
+export type Catalog = {name: string; available: boolean; hits: Hit[]};
+
 export const api = {
-  health: () => request<{ status: string }>("/health/live"),
+  discover: (query: string, language: string, source: string) => request<Catalog[]>("/api/v1/discover", {
+    method: "POST", body: JSON.stringify({query, language, source}),
+  }),
+  health: () => request<{ status: string }>("/health/ready"),
 
   searchWorkspace: (query: string, scope: WorkspaceScope, limit = 20, offset = 0) =>
     request<WorkspaceSearchResult>("/api/v1/workspace/search", {
