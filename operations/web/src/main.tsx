@@ -1,4 +1,5 @@
-import { desks, reviewIndex, identity, triage, type Review } from "./triage";
+import { useJournal } from "./journal";
+import { desks, reviewIndex, identity, triage } from "./triage";
 import { ReviewTools, ShiftLog } from "./Shift";
 import {
   Layers,
@@ -60,21 +61,40 @@ function useFeeds(mode: string, at?: number) {
     const signal = controller.signal;
     set({});
     fail(false);
+    let latest: Record<string, Frame> = {};
+    let lastSnapshot = 0;
     async function update() {
       try {
         if (hosted) {
-          const bundle = await snapshot(mode, at, signal);
-          if (!signal.aborted) {
-            timeline(bundle.history);
-            set(bundle.frames);
-            fail(false);
+          const live = mode === "live" && !at;
+          if (
+            !live ||
+            !lastSnapshot ||
+            performance.now() - lastSnapshot >= 120000
+          ) {
+            try {
+              const bundle = await snapshot(mode, at, signal);
+              if (signal.aborted) return;
+              timeline(bundle.history);
+              latest = bundle.frames;
+              if (!lastSnapshot || !live) set(latest);
+              lastSnapshot = performance.now();
+              fail(false);
+            } catch (error) {
+              if (!live || !lastSnapshot) throw error;
+              fail(true);
+            }
           }
-          if (mode === "live" && !at && !signal.aborted) {
+          if (live && !signal.aborted) {
             await Promise.all(
-              Object.values(bundle.frames).map(async (frame) => {
+              Object.values(latest).map(async (frame) => {
                 const update = await direct(frame, signal);
-                if (!signal.aborted && update !== frame)
-                  set((prev) => ({ ...prev, [frame.source]: update }));
+                if (!signal.aborted)
+                  set((prev) =>
+                    prev[frame.source] === update
+                      ? prev
+                      : { ...prev, [frame.source]: update },
+                  );
               }),
             );
           }
@@ -139,9 +159,7 @@ function useFeeds(mode: string, at?: number) {
     }
     void update();
     const timer =
-      mode === "live" && !at
-        ? setInterval(update, hosted ? 120000 : 30000)
-        : undefined;
+      mode === "live" && !at ? setInterval(update, 30000) : undefined;
     return () => {
       controller.abort();
       clearInterval(timer);
@@ -192,7 +210,7 @@ function App() {
   const [area, fence] = useState<Fence>();
   const [heat, heatmap] = useState(false);
   const [desk, setDesk] = useState("Global");
-  const [log, record] = useState<Review[]>([]);
+  const { log, record, state: journalState, clear } = useJournal();
   const decisions = useMemo(() => reviewIndex(log), [log]);
   const [filter, setFilter] = useState("All");
   const [text, setText] = useState("");
@@ -276,7 +294,7 @@ function App() {
           return (
             (filter === "All" ||
               (filter === "New"
-                ? !action || action === "Reopened"
+                ? !action || action === "New" || action === "Reopened"
                 : filter === action)) &&
             [r.source, r.title, r.detail, r.id]
               .join(" ")
@@ -588,7 +606,11 @@ function App() {
                 {f.records.length}
               </button>
             ))}
-          {failure && <p role="alert">Service unavailable</p>}
+          {failure && (
+            <p role="alert">
+              {hosted ? "Snapshot unavailable" : "Service unavailable"}
+            </p>
+          )}
           <h2>
             <Activity />
             Analysis
@@ -769,19 +791,18 @@ function App() {
                 previous={decisions.get(identity(active, mode))}
                 rows={rows}
                 choose={choose}
-                save={(action, note) =>
-                  record((prev) => [
-                    ...prev,
-                    {
-                      item: active,
-                      action,
-                      note,
-                      at: now(),
-                      mode,
-                      replay: at || null,
-                      status: frames[active.source].status,
-                    },
-                  ])
+                state={journalState}
+                save={(action, note, draft) =>
+                  record({
+                    draft,
+                    item: active,
+                    action,
+                    note,
+                    at: now(),
+                    mode,
+                    replay: at || null,
+                    status: frames[active.source].status,
+                  })
                 }
               />
             </div>
@@ -871,7 +892,9 @@ function App() {
               <X />
             </button>
             <h2>{tab}</h2>
-            {tab === "Shift log" && <ShiftLog log={log} />}
+            {tab === "Shift log" && (
+              <ShiftLog log={log} state={journalState} clear={clear} />
+            )}
             {tab === "World webcams" && (
               <Webcams
                 cams={cams}
@@ -971,10 +994,12 @@ function App() {
                 )}
                 {hosted && (
                   <p>
-                    Public snapshots · scheduled every 15 minutes. Live browser
-                    checks for USGS, Baltic AIS and road cameras. Replay uses
-                    published frames. Delivery can lag. Check observation and
-                    retrieval times.{" "}
+                    Public snapshots · scheduled every 15 minutes. Live checks
+                    use USGS and Fintraffic directly, and a shared relay for six
+                    other feeds. LIVE means a successful collection within the
+                    polling interval. Relay responses are shared until the next
+                    check. CACHED means fallback or replay. Check each
+                    observation time for event age.{" "}
                     <a href="https://github.com/thegreatkashif/eye-osint">
                       Full local edition ↗
                     </a>

@@ -11,7 +11,8 @@ export const desks: Record<string, string[]> = {
 };
 export type Review = {
   item: Item;
-  action: "Flagged" | "Reviewed" | "Reopened";
+  draft?: boolean;
+  action: "New" | "Flagged" | "Reviewed" | "Reopened";
   note: string;
   status: string;
   mode: string;

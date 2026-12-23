@@ -1,0 +1,10 @@
+{
+  "name": "eye-public-feeds",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "fast-xml-parser": "^5.12.1",
+    "fflate": "^0.8.4",
+    "he": "^2.0.0"
+  }
+}

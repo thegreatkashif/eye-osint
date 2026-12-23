@@ -7,7 +7,7 @@ This is a single-user public-data console. It runs without an account on one lap
 - Choose a view above the globe to reset layer visibility and narrow the stream. Aviation and Maritime focus on the sample regions for the public feeds. Global restores all layers. Feed health always covers every loaded provider. Select it for source details.
 - **Priority** promotes current alerts and the leading report from each current provider. It places stale feeds and observations outside the preceding 24 hours lower in the queue. **Latest** sorts by observation time alone. Text and review filters affect the stream. They leave map layers and alert rules unchanged.
 - Select a report to inspect its source. For USGS, GDACS and FIRMS, up to four reports from other providers within 100 km and six hours appear by distance. Two feeds may share an upstream source. Proximity alone cannot establish a connection.
-- Add an optional note, then **Flag**, **Mark reviewed** or **Reopen**. Reopened reports return to New. Decisions apply to one source, record ID, observation time and mode. **Shift log** exports the action history, including source records, status and replay context, as JSON. Download it before refreshing or leaving the page. Notes stay in memory and the downloaded file contains them in plain text. This personal log provides no access control or tamper protection.
+- Add an optional note, then **Flag**, **Mark reviewed** or **Reopen**. Reopened reports return to New. Decisions apply to one source, record ID, observation time and mode. **Shift log** exports the action history, including source records, status and replay context, as JSON. Notes autosave as you type, including drafts without an action. Check for **Saved on this device**. IndexedDB stores the log in this browser profile and origin across restarts. The public site and laptop edition have separate logs. Other users of the same profile and pages on the same origin can read them. Avoid sensitive material. Clearing site data, private browsing and storage eviction can remove your log. **Clear saved log** deletes this browser’s entries after confirmation. Export a plain-text JSON backup for long-term retention, especially if storage is unavailable. There is no cloud sync.
 
 ## Launch
 
@@ -110,7 +110,7 @@ CI runs unit tests, starts Compose in a fresh runner and checks the demo in Chro
 
 ## Public edition
 
-[Open EYE OSINT](https://thegreatkashif.github.io/eye-osint/) on GitHub Pages. The public build starts with real observations. The workflow requests a refresh every 15 minutes, with slower sources using their own cache intervals. GitHub scheduling and upstream reporting can lag. Check both timestamps. The rolling cache supports up to twelve replay times, and resets if evicted. CACHED means a saved response. STALE means a failed refresh or an expired snapshot. OFF indicates unavailable data. Only the separate demo view contains example records.
+[Open EYE OSINT](https://thegreatkashif.github.io/eye-osint/) on GitHub Pages. The public build starts with real observations. The workflow requests a replay snapshot every 15 minutes. The live view independently polls nine feeds. GitHub scheduling and upstream reporting can lag. Check both timestamps. The rolling cache supports up to twelve replay times, and resets if evicted. LIVE means a successful browser or relay collection within its polling interval, including responses shared at the relay. CACHED means a saved fallback or replay. STALE marks old or degraded data. OFF indicates unavailable data. Only the separate demo view contains example records.
 
 The collector publishes an allowlist of keyless feeds. No private cases, API secrets, local inventory, photo files or account searches are included in builds. Public handle checks go directly from the browser to providers. Browser policies and rate limits may block them. Exact image checks send only a digest to Commons. Use the laptop edition for the original Discover catalogs, private case database, optional Vision, local model and licensed integrations.
 
@@ -129,8 +129,25 @@ python -m http.server 9188 --bind 127.0.0.1 -d web/dist
 
 With Chrome installed, run `EYE_PUBLIC_URL=http://127.0.0.1:9188/ node web/tests/browser.cjs`. The public smoke test queries an example public handle. Use `EYE_TEST_BROWSER` to set the Chromium executable.
 
-The public case notebook holds references in memory until the page reloads. Download the JSON case file to retain them. When the public live view is open, the browser also checks USGS, Fintraffic AIS and road camera timestamps directly. Browser restrictions can prevent a live check. The published snapshot remains available then. Replay uses the scheduled observations. On Pages, or if local GDELT DOC fails, EYE reads the [GDELT 2.1 GKG batch](https://www.gdeltproject.org/data.html), labels its batch time and prioritizes disaster headlines among general news.
+The public case notebook holds references in memory until the page reloads. Download the JSON case file to retain them. The live view checks USGS, Fintraffic AIS and road camera timestamps directly. Six additional feeds come through the fixed public Netlify relay. A failed check falls back to the latest available collection with a warning. The shift log is independent from the case notebook. Replay uses the scheduled observations. On Pages, or if local GDELT DOC fails, EYE reads the [GDELT 2.1 GKG batch](https://www.gdeltproject.org/data.html), labels its batch time and prioritizes disaster headlines among general news.
 
+
+### Live feed relay
+
+The browser checks for due feeds every 30 seconds while the page runs. Provider timestamps can be much older than collection time. For example, CISA publishes calendar dates and orbital data represents element epochs. The relay uses the public feeds above without credentials, including the [NASA FIRMS 24-hour download](https://firms.modaps.eosdis.nasa.gov/content/active_fire/). No personal notes, arbitrary URLs, API keys or search requests are sent to the relay.
+
+| Feed | Minimum refresh | Data |
+| --- | --- | --- |
+| adsb.lol | 60 seconds | London-area airborne positions |
+| GDACS | 15 minutes | Disaster bulletins |
+| GDELT | 15 minutes | Latest GKG news batch |
+| FIRMS | 30 minutes | 300 most recent NOAA-20 detections |
+| CelesTrak | 125 minutes | Station elements |
+| CISA KEV | 6 hours | Latest 60 catalog additions |
+
+Netlify shares results across clients for the interval above to limit provider traffic. Inspect **Sources** for retrieval times. An upstream outage, free-tier limits or a region with no active aircraft may prevent live results. If the provider returns no usable records, the dashboard keeps the last available collection with a fallback label.
+
+Run `npm ci && node --test feed.test.mjs` in `operations/relay`. Deploy that directory separately as a Netlify project with its included configuration. Only production is public. For a fork, set the allowed browser origin in `netlify/functions/feed.mjs` and the corresponding relay URL in `web/src/live.ts`. The default relay allows the published GitHub Pages origin. Local Docker deployments use FastAPI instead. Run `node tests/live.cjs` in `operations/web` to test the public site in a temporary Chrome profile. This network test requires nine responsive feeds, verifies draft recovery across a browser restart and simulates a relay failure.
 
 ### World webcams
 

@@ -1,0 +1,5 @@
+[build]
+  publish = "public"
+  command = "node --check netlify/functions/feed.mjs"
+[functions]
+  node_bundler = "esbuild"

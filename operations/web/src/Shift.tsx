@@ -1,21 +1,22 @@
-import { useState } from "react";
 import { when, key, type Item } from "./types";
 import { nearby, type Review } from "./triage";
 
 export function ReviewTools({
   item,
   previous,
+  state,
   save,
   rows,
   choose,
 }: {
   item: Item;
   previous?: Review;
-  save: (action: Review["action"], note: string) => void;
+  state: string;
+  save: (action: Review["action"], note: string, draft?: boolean) => void;
   rows: Item[];
   choose: (id: string) => void;
 }) {
-  const [note, write] = useState(previous?.note || "");
+  const note = previous?.note || "";
   const related = nearby(item, rows);
   return (
     <div className="reviewTools">
@@ -25,7 +26,9 @@ export function ReviewTools({
           aria-label="Review note"
           placeholder="Add context for the next shift"
           value={note}
-          onChange={(e) => write(e.target.value)}
+          onChange={(e) =>
+            save(previous?.action || "New", e.target.value, true)
+          }
           maxLength={800}
         />
       </label>
@@ -34,8 +37,11 @@ export function ReviewTools({
           <button
             key={state}
             disabled={
-              (state === "Reopened" && !previous) ||
-              (previous?.action === state && previous.note === note.trim())
+              (state === "Reopened" &&
+                (!previous || previous.action === "New")) ||
+              (!previous?.draft &&
+                previous?.action === state &&
+                previous.note === note.trim())
             }
             onClick={() => save(state, note.trim())}
           >
@@ -43,7 +49,7 @@ export function ReviewTools({
           </button>
         ))}
       </div>
-      <small>Choose an action to log your note for this tab.</small>
+      <small>{state} · Notes autosave as you type.</small>
       {related.length > 0 && (
         <>
           <h2>Nearby reports</h2>
@@ -70,7 +76,15 @@ export function ReviewTools({
   );
 }
 
-export function ShiftLog({ log }: { log: Review[] }) {
+export function ShiftLog({
+  log,
+  state,
+  clear,
+}: {
+  log: Review[];
+  state: string;
+  clear: () => void;
+}) {
   function download() {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(
@@ -96,13 +110,14 @@ export function ShiftLog({ log }: { log: Review[] }) {
   return (
     <>
       <p>
-        Actions and source references from this tab, newest first. Download
-        before refreshing. Review decisions are personal annotations and do not
-        verify reports.
+        {state}. Notes and actions stay in this browser profile. Anyone using it
+        can read them. Export a backup before clearing site data. Entries are
+        personal annotations.
       </p>
       <button onClick={download} disabled={!log.length}>
         Download shift log · {log.length}
       </button>
+      {log.length > 0 && <button onClick={clear}>Clear saved log</button>}
       {!log.length && (
         <p>
           Select a report, add an optional note and choose Flag or Mark
@@ -112,10 +127,11 @@ export function ShiftLog({ log }: { log: Review[] }) {
       {log
         .slice()
         .reverse()
-        .map(({ item, action, note, mode, status, at, replay }, i) => (
+        .map(({ item, action, note, mode, status, at, replay, draft }, i) => (
           <article className="result" key={i}>
             <label>
-              {action} · {when(at)}
+              {action}
+              {draft ? " · Note" : ""} · {when(at)}
             </label>
             <h3>
               <a href={item.url} target="_blank" rel="noreferrer">
