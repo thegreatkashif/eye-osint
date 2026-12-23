@@ -791,7 +791,7 @@ function App() {
                     )
                   }
                 >
-                  Save to case · {workspace.selected.name}
+                  Save to case
                 </button>
               )}
               <a href={active.url} target="_blank" rel="noreferrer">
