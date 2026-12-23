@@ -67,6 +67,47 @@ const { chromium } = require("playwright-core"),
     await p.locator(".event").first().waitFor();
     await p.waitForTimeout(2400);
     assert.equal(await p.locator(".notice").count(), 0);
+    await click("Hazards");
+    await p.getByLabel("Filter reports").fill("USGS");
+    await p.getByLabel("Sort reports").selectOption("Latest");
+    const report = p.locator(".stream .event").first();
+    await report.click();
+    await p.getByLabel("Review note").fill("Check next update");
+    await p.locator(".choices button").first().click();
+    await p.getByLabel("Close report").click();
+    await p.getByLabel("Review status").selectOption("Flagged");
+    assert.equal(await p.locator(".stream .event").count(), 1);
+    await report.click();
+    assert.equal(
+      await p.getByLabel("Review note").inputValue(),
+      "Check next update",
+    );
+    await click("Mark reviewed");
+    await click("Reopen");
+    await p.getByLabel("Close report").click();
+    await click("Shift log");
+    const handoff = p.waitForEvent("download");
+    await click("Download shift log");
+    const { entries } = JSON.parse(
+      require("fs").readFileSync(await (await handoff).path(), "utf8"),
+    );
+    assert.deepEqual(
+      entries.map((e) => e.action),
+      ["Flagged", "Reviewed", "Reopened"],
+    );
+    assert.ok(
+      entries.every(
+        (e) =>
+          e.item.url &&
+          e.item.source === "USGS" &&
+          e.note === "Check next update" &&
+          e.mode === "demo",
+      ),
+    );
+    await esc();
+    await click("Global");
+    await p.getByLabel("Sort reports").selectOption("Priority");
+    console.log("shift handoff");
     const file = {
       name: "map.png",
       mimeType: "image/png",
@@ -86,7 +127,7 @@ const { chromium } = require("playwright-core"),
     await click("Set alert area");
     await p.locator(".alertbar button").click();
     await p.locator(".modal .event").first().click();
-    console.log("alerts", await p.locator(".detail label").textContent());
+    console.log("alerts", await p.locator(".detail > label").textContent());
     await esc();
     await click("Reverse image");
     await p.locator(".modal input").first().setInputFiles(file);
@@ -107,7 +148,7 @@ const { chromium } = require("playwright-core"),
     await esc();
     await click("Cyber desk");
     await p.locator(".modal .event").first().click();
-    console.log("cyber", await p.locator(".detail label").textContent());
+    console.log("cyber", await p.locator(".detail > label").textContent());
     await esc();
     await p.keyboard.press("Control+k");
     await p.locator(".modal input").fill("HELIOS");

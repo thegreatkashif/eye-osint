@@ -1,3 +1,16 @@
+import { desks, reviewIndex, identity, triage, type Review } from "./triage";
+import { ReviewTools, ShiftLog } from "./Shift";
+import {
+  Layers,
+  Flame,
+  Plane,
+  Ship,
+  Satellite,
+  Newspaper,
+  BookOpen,
+  SlidersHorizontal,
+  ShieldCheck,
+} from "lucide-react";
 import { Credit, matchesCam, publicCams, Webcams } from "./Webcams";
 import { Notebook, type Citation } from "./Notebook";
 import { direct } from "./live";
@@ -178,6 +191,31 @@ function App() {
   const [inventory, store] = useState<Edge[]>([]);
   const [area, fence] = useState<Fence>();
   const [heat, heatmap] = useState(false);
+  const [desk, setDesk] = useState("Global");
+  const [log, record] = useState<Review[]>([]);
+  const decisions = useMemo(() => reviewIndex(log), [log]);
+  const [filter, setFilter] = useState("All");
+  const [text, setText] = useState("");
+  const [order, setOrder] = useState("Priority");
+  const [pins, setPins] = useState(false);
+  const [limit, more] = useState(60);
+  function resetStream() {
+    setText("");
+    setFilter("All");
+    more(60);
+  }
+  function switchDesk(name: string) {
+    resetStream();
+    setDesk(name);
+    hide([]);
+    select("");
+    heatmap(name === "Maritime");
+    const pos: Record<string, Pos> = {
+      Aviation: { lat: 51.47, lon: -0.45, alt: 280000 },
+      Maritime: { lat: 60.5, lon: 22, alt: 1650000 },
+    };
+    fly(pos[name] || { lat: 23, lon: 26, alt: 13400000 });
+  }
   const previous = useRef(new Set<string>());
   function tone() {
     const ac = (ctx.current ??= new AudioContext());
@@ -217,9 +255,45 @@ function App() {
     [at, mode, all],
   );
   const visible = useMemo(
-    () => rows.filter((r) => !hidden.includes(r.source)),
-    [rows, hidden],
+    () =>
+      rows.filter(
+        (r) =>
+          !hidden.includes(r.source) &&
+          (desk === "Global" || desks[desk].includes(r.source)),
+      ),
+    [rows, hidden, desk],
   );
+  const minute = Math.floor(
+    (mode === "demo" && !at
+      ? Math.max(1, ...rows.map((r) => r.fetched))
+      : clock) / 60,
+  );
+  const queue = useMemo(
+    () =>
+      triage(
+        visible.filter((r) => {
+          const action = decisions.get(identity(r, mode))?.action;
+          return (
+            (filter === "All" ||
+              (filter === "New"
+                ? !action || action === "Reopened"
+                : filter === action)) &&
+            [r.source, r.title, r.detail, r.id]
+              .join(" ")
+              .toLowerCase()
+              .includes(text.trim().toLowerCase())
+          );
+        }),
+        frames,
+        minute * 60 + 59,
+        order,
+      ),
+    [visible, decisions, filter, mode, text, frames, minute, order],
+  );
+  const stats = Object.values(frames);
+  const degraded = stats.filter((f) =>
+    ["OFF", "STALE"].includes(f.status),
+  ).length;
   const warnings = useMemo(() => alerts(rows, area), [rows, area]);
   const cells = useMemo(() => (heat ? density(visible) : []), [heat, visible]);
   useEffect(() => {
@@ -280,7 +354,7 @@ function App() {
   );
   const dots = useMemo(
     () =>
-      hosted && showCams
+      hosted && showCams && (pins || selected.startsWith("Windy:"))
         ? eventDots.concat(
             cams.map((c) => ({
               id: key(c),
@@ -291,7 +365,7 @@ function App() {
             })),
           )
         : eventDots,
-    [eventDots, showCams, cams],
+    [eventDots, showCams, cams, pins, selected],
   );
   const active = rows.find((r) => key(r) === selected);
   function choose(id: string) {
@@ -299,6 +373,7 @@ function App() {
       watch(id.slice(6));
       return;
     }
+    if (!visible.some((r) => key(r) === id)) setDesk("Global");
     select(id);
     open("");
     hide((prev) => prev.filter((s) => s !== id.split(":")[0]));
@@ -356,7 +431,10 @@ function App() {
         {r.source} <small>{frames[r.source]?.status}</small>
       </span>
       <b>{r.title}</b>
-      <time>{when(r.observed)}</time>
+      <time>
+        {when(r.observed)}{" "}
+        <strong>{decisions.get(identity(r, mode))?.action}</strong>
+      </time>
     </button>
   );
   return (
@@ -369,7 +447,7 @@ function App() {
       <header>
         <div className="brand">
           <ScanEye size={31} />
-          EYE OSINT
+          EYE OSINT <span className="division">OPERATIONS</span>
         </div>
         <button
           className="command"
@@ -407,7 +485,8 @@ function App() {
             rewind(undefined);
             select("");
             open("");
-            hide([]);
+            switchDesk("Global");
+            setPins(false);
           }}
         >
           {mode === "demo"
@@ -417,6 +496,31 @@ function App() {
               : "LIVE MODE → Demo"}
         </button>
       </header>
+      <nav className="desks" aria-label="Operational views">
+        {Object.entries(desks).map(([name, sources], i) => {
+          const Icon = [Layers, Flame, Plane, Ship, Satellite, Newspaper][i];
+          const count = rows.filter(
+            (r) => !sources.length || sources.includes(r.source),
+          ).length;
+          return (
+            <button
+              key={name}
+              aria-pressed={desk === name}
+              disabled={!count && name !== "Global"}
+              onClick={() => switchDesk(name)}
+            >
+              <Icon size={15} />
+              {name}
+              <b>{count}</b>
+            </button>
+          );
+        })}
+        <div className="push" />
+        <button className="shiftBtn" onClick={() => open("Shift log")}>
+          <BookOpen size={15} />
+          Shift log <b>{log.length}</b>
+        </button>
+      </nav>
       <main>
         <aside>
           {!hosted && !showCams && (
@@ -434,11 +538,35 @@ function App() {
               World webcams <b>{cams.length}</b>
             </button>
           )}
+          <button className="health" onClick={() => open("Sources")}>
+            <span>
+              <ShieldCheck size={16} />
+              Feed health
+            </span>
+            <span className="segments">
+              {stats.map((f) => (
+                <i
+                  key={f.source}
+                  title={f.source + " · " + f.status}
+                  data-status={f.status}
+                />
+              ))}
+            </span>
+            <span>
+              {stats.filter((f) => f.status === "LIVE").length} live ·{" "}
+              {stats.filter((f) => f.status === "CACHED").length} cached
+            </span>
+            <span>
+              {degraded} stale or offline ·{" "}
+              {stats.filter((f) => f.status === "DEMO").length} demo
+            </span>
+          </button>
           <h2>
             <Radio />
             Data layers
           </h2>
           {Object.values(frames)
+            .filter((f) => desk === "Global" || desks[desk].includes(f.source))
             .sort((a, b) => a.source.localeCompare(b.source))
             .map((f) => (
               <button
@@ -456,7 +584,7 @@ function App() {
                 <i style={{ background: palette[f.source] }} />
                 {f.source}
                 <span className="push" />
-                <small>{f.status}</small>
+                <small data-status={f.status}>{f.status}</small>
                 {f.records.length}
               </button>
             ))}
@@ -514,10 +642,22 @@ function App() {
           <button
             className="home"
             aria-label="Reset view"
-            onClick={() => fly({ lat: 21, lon: -110, alt: 15200000 })}
+            onClick={() => fly({ lat: 23, lon: 26, alt: 13400000 })}
           >
             <Focus />
           </button>
+          {showCams && hosted && (
+            <button
+              className="pinToggle"
+              aria-pressed={pins}
+              onClick={() => {
+                setPins(!pins);
+                if (selected.startsWith("Windy:")) select("");
+              }}
+            >
+              Camera pins {pins ? "ON" : "OFF"}
+            </button>
+          )}
           <div className="radar" />
           {(heat || warnings.length > 0) && (
             <div className="alertbar">
@@ -542,8 +682,12 @@ function App() {
             </button>
           )}
           {active && active.source !== "Windy" && (
-            <div className="detail">
-              <button className="close" onClick={() => select("")}>
+            <div className="detail" key={identity(active, mode)}>
+              <button
+                className="close"
+                aria-label="Close report"
+                onClick={() => select("")}
+              >
                 <X />
               </button>
               <label>
@@ -620,15 +764,78 @@ function App() {
               <a href={active.url} target="_blank" rel="noreferrer">
                 Open source ↗
               </a>
+              <ReviewTools
+                item={active}
+                previous={decisions.get(identity(active, mode))}
+                rows={rows}
+                choose={choose}
+                save={(action, note) =>
+                  record((prev) => [
+                    ...prev,
+                    {
+                      item: active,
+                      action,
+                      note,
+                      at: now(),
+                      mode,
+                      replay: at || null,
+                      status: frames[active.source].status,
+                    },
+                  ])
+                }
+              />
             </div>
           )}
         </section>
         <aside className="stream">
-          <h2>
-            <Orbit />
-            Event stream · {visible.length}
-          </h2>
-          {visible.map(card)}
+          <div className="streamHead">
+            <h2>
+              <Orbit />
+              Event stream · {queue.length}
+            </h2>
+            <input
+              type="search"
+              placeholder="Filter reports…"
+              aria-label="Filter reports"
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                more(60);
+              }}
+            />
+            <div className="sort">
+              <SlidersHorizontal size={15} />
+              <select
+                aria-label="Review status"
+                value={filter}
+                onChange={(e) => {
+                  setFilter(e.target.value);
+                  more(60);
+                }}
+              >
+                {["All", "New", "Flagged", "Reviewed"].map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+              <select
+                aria-label="Sort reports"
+                value={order}
+                onChange={(e) => setOrder(e.target.value)}
+              >
+                <option>Priority</option>
+                <option>Latest</option>
+              </select>
+            </div>
+          </div>
+          {queue.slice(0, limit).map(card)}
+          {queue.length > limit && (
+            <button className="tool" onClick={() => more(limit + 60)}>
+              Show more · {queue.length - limit}
+            </button>
+          )}
+          {!queue.length && visible.length > 0 && (
+            <button onClick={resetStream}>No matches · Clear filters</button>
+          )}
           {!visible.length && (
             <p>No visible records. Check sources or enable a layer.</p>
           )}
@@ -664,6 +871,7 @@ function App() {
               <X />
             </button>
             <h2>{tab}</h2>
+            {tab === "Shift log" && <ShiftLog log={log} />}
             {tab === "World webcams" && (
               <Webcams
                 cams={cams}

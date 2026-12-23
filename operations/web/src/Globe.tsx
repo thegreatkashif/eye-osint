@@ -29,6 +29,7 @@ export function Globe({
 }: Props) {
   const host = useRef<HTMLDivElement>(null),
     ref = useRef<import("cesium").Viewer | null>(null);
+  const [coords, readout] = useState("");
   const pick = useRef(onPick);
   pick.current = onPick;
   const [error, setError] = useState(false);
@@ -58,8 +59,21 @@ export function Globe({
       v.scene.globe.atmosphereBrightnessShift = -0.12;
       v.scene.screenSpaceCameraController.minimumZoomDistance = 3000;
       v.camera.setView({
-        destination: C.Cartesian3.fromDegrees(-110, 21, 15200000),
+        destination: C.Cartesian3.fromDegrees(26, 23, 13400000),
       });
+      const update = () => {
+        const pos = v.camera.positionCartographic;
+        readout(
+          C.Math.toDegrees(pos.latitude).toFixed(2) +
+            "° / " +
+            C.Math.toDegrees(pos.longitude).toFixed(2) +
+            "° · " +
+            Math.round(pos.height / 1000).toLocaleString() +
+            " km",
+        );
+      };
+      update();
+      v.camera.moveEnd.addEventListener(update);
       v.targetFrameRate = 30;
       C.TileMapServiceImageryProvider.fromUrl(
         "./cesium/Assets/Textures/NaturalEarthII/",
@@ -176,6 +190,29 @@ export function Globe({
   return (
     <>
       <div className="globe" ref={host} />
+      {!error && (
+        <>
+          <div className="geoReadout">VIEW · {coords}</div>
+          <div className="zoom">
+            {[1, -1].map((n) => (
+              <button
+                key={n}
+                aria-label={n === 1 ? "Zoom in" : "Zoom out"}
+                onClick={() => {
+                  const v = ref.current;
+                  if (!v) return;
+                  const step = v.camera.positionCartographic.height;
+                  if (n === 1) v.camera.zoomIn(step * 0.42);
+                  else v.camera.zoomOut(step * 0.65);
+                  v.scene.requestRender();
+                }}
+              >
+                {n === 1 ? "+" : "−"}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {error && (
         <p className="notice">
           3D view unavailable. Enable WebGL 2 and reload. The event list remains

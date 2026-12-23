@@ -2,6 +2,13 @@
 
 This is a single-user public-data console. It runs without an account on one laptop and has no login or tenant isolation. Keep it on loopback. Do not use its observations or predictions for navigation, dispatch, evacuation or any other safety decision.
 
+## Operations workflow
+
+- Choose a view above the globe to reset layer visibility and narrow the stream. Aviation and Maritime focus on the sample regions for the public feeds. Global restores all layers. Feed health always covers every loaded provider. Select it for source details.
+- **Priority** promotes current alerts and the leading report from each current provider. It places stale feeds and observations outside the preceding 24 hours lower in the queue. **Latest** sorts by observation time alone. Text and review filters affect the stream. They leave map layers and alert rules unchanged.
+- Select a report to inspect its source. For USGS, GDACS and FIRMS, up to four reports from other providers within 100 km and six hours appear by distance. Two feeds may share an upstream source. Proximity alone cannot establish a connection.
+- Add an optional note, then **Flag**, **Mark reviewed** or **Reopen**. Reopened reports return to New. Decisions apply to one source, record ID, observation time and mode. **Shift log** exports the action history, including source records, status and replay context, as JSON. Download it before refreshing or leaving the page. Notes stay in memory and the downloaded file contains them in plain text. This personal log provides no access control or tamper protection.
+
 ## Launch
 
 From the repository root with Docker Compose v2 installed, run `docker compose up --build`. Open [EYE OSINT](http://127.0.0.1:3000) and select **Operations**. Select a marker or list entry, then **Save to case** to review its provenance before saving. The standalone service on port 8765 omits the case bridge. No keys are required. The first build needs internet access to install packages. The demo itself uses bundled assets. Use `docker compose down` to stop it. SQLite history lives in the named volume, separate from the legacy PostgreSQL workspace.
