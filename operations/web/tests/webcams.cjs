@@ -13,9 +13,7 @@ const assert = require("node:assert/strict");
       const probe = await p.request.head(
         "https://thegreatkashif.github.io/eye-osint/",
       );
-      const serverNow =
-        Date.parse(probe.headers().date) +
-        Number(probe.headers().age || 0) * 1000;
+      const serverNow = Date.parse(probe.headers().date);
       if (
         Number.isFinite(serverNow) &&
         Math.abs(Date.now() - serverNow) > 60000

@@ -1,6 +1,6 @@
 import type { Frame } from "./types";
 
-export const hosted = import.meta.env.VITE_PUBLIC_SITE === "yes";
+export const hosted = import.meta.env?.VITE_PUBLIC_SITE === "yes";
 
 async function data(path: string, signal?: AbortSignal) {
   const r = await fetch(path, {
@@ -31,9 +31,8 @@ export async function snapshot(
     });
     if (!response.ok) throw Error("Snapshot index unavailable");
     const date = Date.parse(response.headers.get("date") || "");
-    if (date)
-      offset =
-        date + Number(response.headers.get("age") || 0) * 1000 - Date.now();
+    // Pages sends the edge clock in Date. Age measures the cached file, not clock drift.
+    if (date) offset = date - Date.now();
     history = await response.json();
   }
   const stamp = at || history.at(-1);
