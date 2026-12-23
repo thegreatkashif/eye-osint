@@ -1,4 +1,4 @@
-import { useJournal } from "./journal";
+import { useWorkspace, CloudButton, CloudPanel } from "./Cloud";
 import { desks, reviewIndex, identity, triage } from "./triage";
 import { ReviewTools, ShiftLog } from "./Shift";
 import {
@@ -13,7 +13,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Credit, matchesCam, publicCams, Webcams } from "./Webcams";
-import { Notebook, type Citation } from "./Notebook";
+import { Notebook } from "./Notebook";
 import { direct } from "./live";
 import { hosted, snapshot, publicTime } from "./public";
 import { CitySearch } from "./City";
@@ -205,12 +205,14 @@ function App() {
   const [sound, audio] = useState(false);
   const ctx = useRef<AudioContext | null>(null);
   const [root, setRoot] = useState("");
-  const [citations, saveCitations] = useState<Citation[]>([]);
+  const workspace = useWorkspace();
+  const citations = workspace.selected.items,
+    saveCitations = workspace.setItems;
   const [inventory, store] = useState<Edge[]>([]);
   const [area, fence] = useState<Fence>();
   const [heat, heatmap] = useState(false);
   const [desk, setDesk] = useState("Global");
-  const { log, record, state: journalState, clear } = useJournal();
+  const { log, record, state: journalState, clear } = workspace;
   const decisions = useMemo(() => reviewIndex(log), [log]);
   const [filter, setFilter] = useState("All");
   const [text, setText] = useState("");
@@ -479,6 +481,15 @@ function App() {
         </button>
         <div className="push"></div>
         <span className="clock">{when(time)}</span>
+        {hosted && (
+          <CloudButton
+            w={workspace}
+            open={() => {
+              select("");
+              open("Cloud vault");
+            }}
+          />
+        )}
         <button
           onClick={() => {
             effects(!motion);
@@ -748,7 +759,7 @@ function App() {
                     open("Case notebook");
                   }}
                 >
-                  Save to case
+                  Save to case · {workspace.selected.name}
                 </button>
               )}
               {!hosted && window.parent !== window && (
@@ -780,7 +791,7 @@ function App() {
                     )
                   }
                 >
-                  Save to case
+                  Save to case · {workspace.selected.name}
                 </button>
               )}
               <a href={active.url} target="_blank" rel="noreferrer">
@@ -892,8 +903,14 @@ function App() {
               <X />
             </button>
             <h2>{tab}</h2>
+            {hosted && tab === "Cloud vault" && <CloudPanel w={workspace} />}
             {tab === "Shift log" && (
-              <ShiftLog log={log} state={journalState} clear={clear} />
+              <ShiftLog
+                cloud={workspace.cloud}
+                log={log}
+                state={journalState}
+                clear={clear}
+              />
             )}
             {tab === "World webcams" && (
               <Webcams
@@ -978,7 +995,11 @@ function App() {
               </>
             )}
             {tab === "Case notebook" && (
-              <Notebook items={citations} change={saveCitations} />
+              <Notebook
+                workspace={workspace}
+                items={citations}
+                change={saveCitations}
+              />
             )}
             {tab === "Username" && <Handles />}
             {tab === "Reverse image" && <Images />}

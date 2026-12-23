@@ -706,3 +706,56 @@ aside h2 {
     padding-bottom: 7px;
   }
 }
+.vaultBtn {
+  color: var(--cyan);
+  white-space: nowrap;
+}
+.vaultBtn.pending,
+.vault [role="alert"] {
+  color: var(--amber);
+}
+.vault label {
+  display: block;
+  margin: 12px 0;
+}
+.vault input[type="checkbox"] {
+  accent-color: var(--cyan);
+}
+.vault h3 {
+  color: var(--cyan);
+  font-size: 15px;
+}
+.vaultActions,
+.caseRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.caseRow input,
+.caseRow select {
+  flex: 1;
+  min-width: 120px;
+  max-width: 100%;
+}
+.vaultActions button:first-child {
+  color: var(--cyan);
+  border-color: #329aa8;
+}
+.vault p {
+  max-width: 68ch;
+}
+.capture {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+@media (max-width: 1260px) {
+  header .clock {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  header {
+    flex-wrap: wrap;
+  }
+}

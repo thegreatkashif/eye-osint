@@ -4,9 +4,13 @@
 
 [![Operations](https://github.com/thegreatkashif/eye-osint/actions/workflows/operations.yml/badge.svg)](https://github.com/thegreatkashif/eye-osint/actions/workflows/operations.yml) [![EYE CI](https://github.com/thegreatkashif/eye-osint/actions/workflows/ci.yml/badge.svg)](https://github.com/thegreatkashif/eye-osint/actions/workflows/ci.yml)
 
-**First stable release · v1.0.0** by [thegreatkashif](https://github.com/thegreatkashif) · Next.js, React, TypeScript, Vite, CesiumJS, FastAPI, PostgreSQL and SQLite
+**Stable release · v1.1.0** by [thegreatkashif](https://github.com/thegreatkashif) · Next.js, React, TypeScript, Vite, CesiumJS, FastAPI, PostgreSQL and SQLite
 
 Search public catalogs, inspect events on a 3D globe and save a source to a case without leaving EYE OSINT. The original Discover dashboard, cases, evidence verification and research briefs are all part of the same workspace.
+
+### Access notes and cases on another device
+
+On the [public dashboard](https://thegreatkashif.github.io/eye-osint/) choose **Sign in → Create new vault**. Save the generated key in a password manager before continuing. Anyone with the key can open the vault. **There is no key reset.** Use the same key on your other devices. Wait for **Synced** before closing the page. [Read about storage, imports and backups](operations/README.md#encrypted-cloud-vault).
 
 ![EYE OSINT Discover dashboard](docs/workspace.png)
 

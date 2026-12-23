@@ -77,10 +77,12 @@ export function ReviewTools({
 }
 
 export function ShiftLog({
+  cloud,
   log,
   state,
   clear,
 }: {
+  cloud: boolean;
   log: Review[];
   state: string;
   clear: () => void;
@@ -110,9 +112,11 @@ export function ShiftLog({
   return (
     <>
       <p>
-        {state}. Notes and actions stay in this browser profile. Anyone using it
-        can read them. Export a backup before clearing site data. Entries are
-        personal annotations.
+        {state}.{" "}
+        {cloud
+          ? "Notes and actions sync to this vault. Clearing the log affects all devices."
+          : "Notes and actions stay in this browser profile. Anyone using it can read them."}{" "}
+        Exported backups are plaintext.
       </p>
       <button onClick={download} disabled={!log.length}>
         Download shift log · {log.length}

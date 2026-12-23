@@ -16,7 +16,7 @@ jobs:
           node-version: 24
       - name: Test public feed relay
         working-directory: operations/relay
-        run: npm ci && node --test feed.test.mjs
+        run: npm ci && node --test *.test.mjs
       - name: Test feeds
         working-directory: operations
         run: |

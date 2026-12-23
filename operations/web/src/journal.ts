@@ -10,7 +10,7 @@ const database = async () =>
     },
   });
 const draftKey = (r: Review) => "draft:" + identity(r.item, r.mode);
-function merge(log: Review[], entry: Review) {
+export function merge(log: Review[], entry: Review) {
   return [
     ...log.filter((r) => !r.draft || draftKey(r) !== draftKey(entry)),
     entry,

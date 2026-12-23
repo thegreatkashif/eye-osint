@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@netlify/blobs": "^11.1.15",
     "fast-xml-parser": "^5.12.1",
     "fflate": "^0.8.4",
     "he": "^2.0.0"
