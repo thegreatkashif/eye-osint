@@ -57,15 +57,89 @@ export async function encrypt(key: CryptoKey, file: FileData) {
   bytes.set(new Uint8Array(cipher), 12);
   return bytes;
 }
+// Validate decrypted data before letting it replace the in-memory workspace.
+const object = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+const finite = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+const timestamp = (value: unknown) =>
+  finite(value) && Math.abs(value) <= 8.64e12;
+const textFields = (value: Record<string, unknown>, fields: string[]) =>
+  fields.every((field) => typeof value[field] === "string");
+const coordinate = (value: unknown) => value === null || finite(value);
+
+function validItem(value: unknown): boolean {
+  return (
+    object(value) &&
+    textFields(value, ["id", "title", "detail", "source", "url"]) &&
+    timestamp(value.observed) &&
+    timestamp(value.fetched) &&
+    finite(value.rank) &&
+    coordinate(value.lat) &&
+    coordinate(value.lon) &&
+    object(value.data)
+  );
+}
+
+function validReview(value: unknown): boolean {
+  return (
+    object(value) &&
+    validItem(value.item) &&
+    textFields(value, ["note", "status", "mode"]) &&
+    ["New", "Flagged", "Reviewed", "Reopened"].some(
+      (action) => action === value.action,
+    ) &&
+    (value.draft === undefined || typeof value.draft === "boolean") &&
+    timestamp(value.at) &&
+    (value.replay === null || timestamp(value.replay))
+  );
+}
+
+function validFile(value: unknown): value is FileData {
+  if (
+    !object(value) ||
+    value.version !== 1 ||
+    !Array.isArray(value.cases) ||
+    !value.cases.length ||
+    !Array.isArray(value.log)
+  ) {
+    return false;
+  }
+  const ids = new Set<string>();
+  for (const entry of value.cases) {
+    if (
+      !object(entry) ||
+      typeof entry.id !== "string" ||
+      !entry.id ||
+      ids.has(entry.id) ||
+      typeof entry.name !== "string" ||
+      !Array.isArray(entry.items) ||
+      !entry.items.every(
+        (item: unknown) =>
+          object(item) && validItem(item) && typeof item.status === "string",
+      )
+    ) {
+      return false;
+    }
+    ids.add(entry.id);
+  }
+  return value.log.every(validReview);
+}
+
 export async function decrypt(key: CryptoKey, bytes: ArrayBuffer) {
   const plain = await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: bytes.slice(0, 12) },
     key,
     bytes.slice(12),
   );
-  const file: FileData = JSON.parse(new TextDecoder().decode(plain));
-  if (file.version !== 1 || !file.cases?.length || !Array.isArray(file.log))
+  let file: unknown;
+  try {
+    file = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(plain));
+  } catch {
+    // SyntaxError messages may include fragments of decrypted notes.
     throw Error("Unsupported vault format.");
+  }
+  if (!validFile(file)) throw Error("Unsupported vault format.");
   return file;
 }
 export class Conflict extends Error {}
