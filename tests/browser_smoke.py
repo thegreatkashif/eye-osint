@@ -58,7 +58,7 @@ class Page:
         raise AssertionError(predicate)
 
     def see(self, value):
-        self.wait("document.body.innerText.includes(" + json.dumps(value) + ")")
+        self.wait("Boolean(document.body?.innerText.includes(" + json.dumps(value) + "))")
 
     def click(self, text):
         selector = "Array.from(document.querySelectorAll('button, a, summary')).find(el => el.textContent.trim() === " + json.dumps(text) + " && !el.disabled)"
@@ -177,6 +177,12 @@ def exercise(page, origin, downloads):
     page.see("No cases here.")
     page.call("Page.navigate", {"url": origin + "/cases/9999"})
     page.see("Case not found")
+    page.call("Page.navigate", {"url": origin + "/about"})
+    page.see("About EYE")
+    page.see("not that a claim is true")
+    page.see("Independently corroborate original sources.")
+    page.wait("!!document.querySelector('footer a[href=\"https://github.com/thegreatkashif\"]')")
+    page.see("Made by thegreatkashif")
 
 
 def run(folder):
